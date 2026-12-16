@@ -3,6 +3,7 @@ name: Build plugin (Windows)
 on:
   push:
     branches: [ main, tm-compat ]
+    paths-ignore: [ 'tools/present_probe/**', '.github/workflows/probe.yml' ]
   workflow_dispatch:
 
 jobs:

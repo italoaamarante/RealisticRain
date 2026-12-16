@@ -1,0 +1,24 @@
+name: Build PresentProbe (Windows)
+on:
+  push:
+    branches: [ tm-compat ]
+    paths: [ 'tools/present_probe/**', '.github/workflows/probe.yml' ]
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build
+        shell: cmd
+        run: |
+          mkdir out
+          cl /nologo /O2 /MT /EHsc /std:c++20 /W3 /LD tools\present_probe\present_probe.cpp external\minhook\src\buffer.c external\minhook\src\hook.c external\minhook\src\trampoline.c external\minhook\src\hde\hde64.c /I external\minhook\include /Fe:out\0_PresentProbe.dll
+          dir out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PresentProbe-${{ github.run_number }}
+          path: out/0_PresentProbe.dll
