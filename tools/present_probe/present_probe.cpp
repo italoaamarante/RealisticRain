@@ -331,14 +331,14 @@ void Watch() {
         const double t = Now();
         // the burst request
         const std::wstring req = g_dir + L"PresentProbe.burst";
-        // CTRL+ALT+P in the game: the probe's burst and the Realistic Rain harness's at once (its burst of the same frames)
-        const bool hot = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_MENU) & 0x8000) && (GetAsyncKeyState('P') & 0x8000);
+        // CTRL+SHIFT+F10 in the game: the probe's burst and the Realistic Rain harness's at once (its burst of the same frames)
+        const bool hot = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_F10) & 0x8000);
         if (g_burstLeft == 0 && (hot || GetFileAttributesW(req.c_str()) != INVALID_FILE_ATTRIBUTES)) {
             DeleteFileW(req.c_str());
             if (hot) {
                 FILE* c = _wfopen((g_dir + L"RealisticRainPlugin.commands").c_str(), L"w");
                 if (c) fputs("burst flick 60 1\n", c), fclose(c);
-                Log("CTRL+ALT+P: Realistic Rain burst requested too");
+                Log("CTRL+SHIFT+F10: Realistic Rain burst requested too");
                 Beep(880, 120);
             }
             CreateDirectoryW((g_dir + L"PresentProbeCaptures").c_str(), nullptr);
