@@ -16,6 +16,7 @@
 #include "hooks/hook_manager.h"
 #include "hooks/remote_probe.h"
 #include "utils/log.h"
+#include "shaders/blank_drops_ps.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -37,6 +38,8 @@ bool g_storeFailed = false;
 void* g_devices[6] = {};
 void* g_gameDevices[4] = {};
 
+std::atomic<bool> g_blankGameDrops{false};
+std::atomic<std::uint64_t> g_blanked{0};
 std::atomic<std::uint64_t> g_made{0}, g_identified{0}, g_madeKnown{0};
 std::atomic<std::uint64_t> g_dropDraws{0}, g_dropDrawsByDigest{0}, g_dropDrawsNoIdentity{0};
 
@@ -104,6 +107,24 @@ HRESULT STDMETHODCALLTYPE CreatePixelShaderDetour(ID3D11Device* device, const vo
     if (container) g_identified.fetch_add(1, std::memory_order_relaxed);
     bool firstOfDevice = false, knownOnNewDevice = false;
     sim::GameShader kind = sim::GameShader::Unknown;
+    bool blanked = false;
+    if (container && g_blankGameDrops.load(std::memory_order_relaxed)) {
+        sim::GameShader k0 = sim::GameShader::Unknown;
+        {
+            std::shared_lock lock(g_mutex);
+            k0 = g_table.Kind(id.digest);
+        }
+        if (k0 == sim::GameShader::Raindrops) {
+            // The game's raindrops: a shader that draws nothing in its place (the game, and any plugin drawing them again, draw nothing).
+            ID3D11PixelShader* blank = nullptr;
+            if (g_createPixelShader(device, blank_drops_ps, sizeof(blank_drops_ps), nullptr, &blank) == S_OK && blank) {
+                (*shader)->Release();
+                *shader = blank;
+                blanked = true;
+                g_blanked.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+    }
     {
         std::unique_lock lock(g_mutex);
         g_shaders[*shader] = id; // (without a digest too: an address used again must not keep the shader before's)
@@ -114,6 +135,9 @@ HRESULT STDMETHODCALLTYPE CreatePixelShaderDetour(ID3D11Device* device, const vo
     }
     if (kind != sim::GameShader::Unknown) g_madeKnown.fetch_add(1, std::memory_order_relaxed);
     if (firstOfDevice) LogInfo("Pixel shaders are made on device {} (feature level {:#x})", static_cast<void*>(device), static_cast<unsigned>(device->GetFeatureLevel()));
+    if (blanked)
+        LogInfo("The game's raindrop shader (DXBC digest {}) made on device {}: swapped for one that draws nothing ([Glass] BlankGameDrops)",
+                sim::DigestText(id.digest), static_cast<void*>(device));
     if (knownOnNewDevice)
         LogInfo("A shader known to be the game's ({}, DXBC digest {}) was made on device {}: that is the device the game draws on",
                 sim::GameShaderName(kind), sim::DigestText(id.digest), static_cast<void*>(device));
@@ -123,6 +147,10 @@ HRESULT STDMETHODCALLTYPE CreatePixelShaderDetour(ID3D11Device* device, const vo
 } // namespace
 
 std::atomic<int> g_raindropObjectSlots{0};
+
+void SetBlankGameDrops(bool on) {
+    if (g_blankGameDrops.exchange(on) != on) LogInfo("The game's raindrop shader: {}", on ? "swapped for one that draws nothing when it is made ([Glass] BlankGameDrops)" : "the game's own");
+}
 
 bool IsRaindropObjectSlow(const void* pixelShader) {
     const int n = g_raindropObjectSlots.load(std::memory_order_acquire);

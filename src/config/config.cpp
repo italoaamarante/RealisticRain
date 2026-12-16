@@ -249,6 +249,9 @@ const std::vector<Field>& Schema() {
                               &C::useGameGlass));
         f.push_back(EnumField("Glass", "GameDrops", "The game's own raindrops on its glass: hidden while the plugin draws its water, or kept",
                               &C::gameDrops, {GameDrops::Hide, GameDrops::Keep}));
+        f.push_back(BoolField("Glass", "BlankGameDrops",
+                              "The game's own raindrop shader swapped for one that draws nothing, so no other plugin can draw the game's drops again (TM True Realism); takes effect at the next game start",
+                              &C::blankGameDrops));
         // Climate
         f.push_back(BoolField("Climate", "InteriorFog", "The inside of the glass fogs up in rain until the air conditioning (the plugin's own, ALT+C) clears it; off: no fog and no air conditioning", &C::interiorFog));
         f.push_back(FloatField("Climate", "FogStrength", "How thick the fog on the inside of the glass gets", &C::fogStrength, 0.0f, 2.0f));

@@ -153,6 +153,7 @@ struct Config {
     float acVolume = 0.25f;        // the blower's sound (0: silent .. 1)
     bool fogHint = true;           // a line on screen the first time the glass fogs up in a session: the air conditioning's hotkey
     GameDrops gameDrops = GameDrops::Hide; // the game's own raindrops on its glass
+    bool blankGameDrops = false;          // the game's raindrop shader swapped for one that draws nothing (another plugin's redraws too); next game start
 
     // [Advanced]
     InjectionPoint injectionPoint = InjectionPoint::Auto;

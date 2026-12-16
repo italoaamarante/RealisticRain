@@ -341,6 +341,7 @@ bool Plugin::Init(std::uint32_t apiVersion, const scs_telemetry_init_params_v100
             const DWORD exeLen = GetModuleFileNameW(nullptr, exePath, static_cast<DWORD>(std::size(exePath)));
             const std::filesystem::path exe(std::wstring(exePath, exeLen));
             hooks::SetGameShaderStore((dir_ / L"RealisticRainShaders.txt").wstring(), exe.stem().string() + " " + FileVersionOf(exe.c_str()));
+            hooks::SetBlankGameDrops(config_.blankGameDrops);
             hooks::InstallShaderHooks();
         }
         hooks::InstallDirectInputHooks();

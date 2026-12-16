@@ -21,6 +21,9 @@ namespace rr::hooks {
 // system32\d3d11.dll itself (a d3d11.dll proxy in the game's folder is gone around; every device of the system's implementation
 // shares the function, and a proxy's wrappers end up calling it). False: not hooked (logged) - the plugin works as before.
 bool InstallShaderHooks();
+// The game's raindrop shader, as it is made, swapped for one that draws nothing (config [Glass] BlankGameDrops). Before the
+// game makes it: set from the configuration before the hooks go in.
+void SetBlankGameDrops(bool on);
 
 struct ShaderIdentity {
     sim::ShaderDigest digest;
