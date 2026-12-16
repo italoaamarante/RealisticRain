@@ -27,6 +27,7 @@
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "user32.lib")
 
 namespace {
 
