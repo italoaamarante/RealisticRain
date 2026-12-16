@@ -331,14 +331,22 @@ void Watch() {
         const double t = Now();
         // the burst request
         const std::wstring req = g_dir + L"PresentProbe.burst";
-        if (g_burstLeft == 0 && GetFileAttributesW(req.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        // CTRL+ALT+P in the game: the probe's burst and the Realistic Rain harness's at once (its burst of the same frames)
+        const bool hot = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_MENU) & 0x8000) && (GetAsyncKeyState('P') & 0x8000);
+        if (g_burstLeft == 0 && (hot || GetFileAttributesW(req.c_str()) != INVALID_FILE_ATTRIBUTES)) {
             DeleteFileW(req.c_str());
+            if (hot) {
+                FILE* c = _wfopen((g_dir + L"RealisticRainPlugin.commands").c_str(), L"w");
+                if (c) fputs("burst flick 60 1\n", c), fclose(c);
+                Log("CTRL+ALT+P: Realistic Rain burst requested too");
+                Beep(880, 120);
+            }
             CreateDirectoryW((g_dir + L"PresentProbeCaptures").c_str(), nullptr);
             g_burstTimes = _wfopen((g_dir + L"PresentProbeCaptures\\PresentProbe_times.txt").c_str(), L"w");
             g_burstIndex = 0;
             g_burstT0 = Now();
-            Log("burst: 90 pictures from the next present on (frame %llu)", (unsigned long long)g_frame.load());
-            g_burstLeft = 90;
+            Log("burst: 60 pictures from the next present on (frame %llu)", (unsigned long long)g_frame.load());
+            g_burstLeft = 60;
         }
         // who hooked the Present functions over this probe (at 3, 15, 60 s and every 2 min)
         const double marks[] = {3, 15, 60};
