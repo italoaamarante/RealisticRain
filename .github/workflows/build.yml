@@ -1,0 +1,25 @@
+name: Build plugin (Windows)
+
+on:
+  push:
+    branches: [ main, tm-compat ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (Release)
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Config Release
+      - name: Collect DLL
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Get-ChildItem build\release -Recurse -Include RealisticRainPlugin.dll,RealisticRainPlugin.pdb | Copy-Item -Destination out
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RealisticRainPlugin-${{ github.ref_name }}-${{ github.run_number }}
+          path: out/
