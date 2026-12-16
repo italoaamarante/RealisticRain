@@ -131,6 +131,9 @@ std::mutex g_statMutex;
 std::map<std::string, uint64_t> g_chains;          // the call chain -> presents
 std::map<std::pair<void*, DWORD>, uint64_t> g_per; // (swap chain, thread) -> presents in the period
 std::atomic<uint64_t> g_frame{0};
+std::atomic<bool> g_sync{false}; // CTRL+SHIFT+F11: wait for the GPU before each present
+ID3D11Query* g_query = nullptr;
+ID3D11Device* g_queryDev = nullptr;
 
 // ---- burst
 std::atomic<int> g_burstLeft{0};
@@ -226,6 +229,28 @@ void Capture(IDXGISwapChain* sc) {
     }
 }
 
+void SyncGpu(IDXGISwapChain* sc) {
+    ID3D11Device* dev = nullptr;
+    if (FAILED(sc->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&dev))) || !dev) return;
+    if (g_queryDev != dev) {
+        if (g_query) g_query->Release(), g_query = nullptr;
+        D3D11_QUERY_DESC q{D3D11_QUERY_EVENT, 0};
+        dev->CreateQuery(&q, &g_query);
+        g_queryDev = dev;
+    }
+    ID3D11DeviceContext* ctx = nullptr;
+    dev->GetImmediateContext(&ctx);
+    if (g_query && ctx) {
+        ctx->End(g_query);
+        ctx->Flush();
+        BOOL done = FALSE;
+        const double t0 = Now();
+        while (ctx->GetData(g_query, &done, sizeof(done), 0) != S_OK && Now() - t0 < 0.1) YieldProcessor();
+    }
+    if (ctx) ctx->Release();
+    dev->Release();
+}
+
 void Note(void* sc) {
     void* frames[40];
     const USHORT n = RtlCaptureStackBackTrace(1, 40, frames, nullptr);
@@ -257,11 +282,13 @@ void Note(void* sc) {
 HRESULT STDMETHODCALLTYPE PresentDetour(IDXGISwapChain* sc, UINT sync, UINT flags) {
     Note(sc);
     if (g_burstLeft > 0 && !(flags & DXGI_PRESENT_TEST)) Capture(sc);
+    else if (g_sync && !(flags & DXGI_PRESENT_TEST)) SyncGpu(sc);
     return g_present(sc, sync, flags);
 }
 HRESULT STDMETHODCALLTYPE Present1Detour(IDXGISwapChain1* sc, UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* p) {
     Note(sc);
     if (g_burstLeft > 0 && !(flags & DXGI_PRESENT_TEST)) Capture(sc);
+    else if (g_sync && !(flags & DXGI_PRESENT_TEST)) SyncGpu(sc);
     return g_present1(sc, sync, flags, p);
 }
 
@@ -330,6 +357,16 @@ void Watch() {
         Sleep(200);
         const double t = Now();
         // the burst request
+        {
+            static bool was = false;
+            const bool f11 = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_F11) & 0x8000);
+            if (f11 && !was) {
+                g_sync = !g_sync;
+                Log("CTRL+SHIFT+F11: wait for the GPU before each present %s", g_sync ? "ON" : "OFF");
+                Beep(g_sync ? 1200 : 500, 150);
+            }
+            was = f11;
+        }
         const std::wstring req = g_dir + L"PresentProbe.burst";
         // CTRL+SHIFT+F10 in the game: the probe's burst and the Realistic Rain harness's at once (its burst of the same frames)
         const bool hot = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_F10) & 0x8000);
