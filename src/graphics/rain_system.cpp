@@ -438,6 +438,11 @@ struct RainSystem::Impl {
     double cabinNear = 0.0935;
     float cabinDepthMin = 0.9f, worldDepthMin = 0.01f, worldDepthMax = 0.9f;
     bool useGameGlass = true;
+    bool glassReplayTolerance = true;
+    // The replay's depth test made tolerant (equal depth passes) and its glass nudged toward the eye by a bias: per game state.
+    std::unordered_map<const void*, ComPtr<ID3D11DepthStencilState>> tolerantDs;
+    std::unordered_map<const void*, ComPtr<ID3D11RasterizerState>> tolerantRs;
+    bool tolerantLogged = false;
     std::unordered_map<std::uint64_t, bool> glassStateCache;
     int glassKindsLogged = 0; // bit 0: multiply glass seen, bit 1: dual-source glass seen (logged once each)
     bool EnsureGlassBuffer(UINT w, UINT h);
@@ -11106,6 +11111,7 @@ void RainSystem::ApplyConfig(const Config& config) {
                                                           config.glassBottom != was.glassBottom || config.glassCenterX != was.glassCenterX));
     if (glassSettings && (!config.autoCalibrate || m.calibrations == 0)) m.ResetGlass(config);
     m.useGameGlass = config.useGameGlass;
+    m.glassReplayTolerance = config.glassReplayTolerance;
     if (glassSettings && !m.wiperArmsMeasured) {
         m.ResetWiperArms(sim::DefaultTandemLayout(m.glass.width, m.glass.height), false);
         m.wiperLayoutFor = m.glass;
@@ -19593,12 +19599,62 @@ void RainSystem::Impl::ReplayGlassDraw(const hooks::DrawArgs& a, UINT nvp, const
     }
     ID3D11RenderTargetView* rt = outside ? outsideRtv.Get() : glassRtv.Get();
     gfx::BindTargets(ctx, 1, &rt, dsv.Get(), true);
+    // A layer another plugin draws on the cabin's glass itself, writing depth (TM True Realism's body pass, every other frame):
+    // replayed with the game's own strict test, the glass behind it failed in those frames and the side windows' water came and
+    // went (2026-12-16). The cabin's glass is replayed with an equal-passing test, nudged toward the eye by a small bias.
+    ComPtr<ID3D11DepthStencilState> oldDs;
+    UINT oldRef = 0;
+    ComPtr<ID3D11RasterizerState> oldRs;
+    bool swapped = false;
+    if (glassReplayTolerance && !outside && nvp && vp.MinDepth >= 0.5f) {
+        ctx->OMGetDepthStencilState(&oldDs, &oldRef);
+        ctx->RSGetState(&oldRs);
+        D3D11_DEPTH_STENCIL_DESC dd{};
+        if (oldDs) oldDs->GetDesc(&dd);
+        if (oldDs && dd.DepthEnable && (dd.DepthFunc == D3D11_COMPARISON_GREATER || dd.DepthFunc == D3D11_COMPARISON_LESS ||
+                                        dd.DepthFunc == D3D11_COMPARISON_GREATER_EQUAL || dd.DepthFunc == D3D11_COMPARISON_LESS_EQUAL)) {
+            const bool reversed = dd.DepthFunc == D3D11_COMPARISON_GREATER || dd.DepthFunc == D3D11_COMPARISON_GREATER_EQUAL;
+            ComPtr<ID3D11DepthStencilState>& ds = tolerantDs[oldDs.Get()];
+            if (!ds) {
+                D3D11_DEPTH_STENCIL_DESC t = dd;
+                t.DepthFunc = reversed ? D3D11_COMPARISON_GREATER_EQUAL : D3D11_COMPARISON_LESS_EQUAL;
+                t.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+                t.StencilEnable = FALSE;
+                dev->CreateDepthStencilState(&t, &ds);
+            }
+            ComPtr<ID3D11RasterizerState>& rs = tolerantRs[oldRs.Get()];
+            if (!rs) {
+                D3D11_RASTERIZER_DESC r{};
+                if (oldRs) oldRs->GetDesc(&r);
+                else r = CD3D11_RASTERIZER_DESC(CD3D11_DEFAULT());
+                // toward the eye: a larger depth with the reversed depth, a smaller one otherwise (a few millimetres at a pane)
+                r.DepthBias += reversed ? 64 : -64;
+                r.SlopeScaledDepthBias += reversed ? 1.0f : -1.0f;
+                r.DepthBiasClamp = 0.0f;
+                dev->CreateRasterizerState(&r, &rs);
+            }
+            if (ds && rs) {
+                ctx->OMSetDepthStencilState(ds.Get(), 0);
+                ctx->RSSetState(rs.Get());
+                swapped = true;
+                if (!tolerantLogged) {
+                    tolerantLogged = true;
+                    LogInfo("Game glass: the cabin's glass replayed with a tolerant depth test ({}) and a bias toward the eye "
+                            "([Glass] GlassReplayTolerance): a layer drawn on the glass itself no longer hides it", reversed ? "greater or equal" : "less or equal");
+                }
+            }
+        }
+    }
     ctx->PSSetShader(outside ? psOutsideGlass.Get() : psGlass.Get(), nullptr, 0);
     ID3D11Buffer* b = glassCb.Get();
     ctx->PSSetConstantBuffers(0, 1, &b);
     const float bf[4] = {0, 0, 0, 0};
     ctx->OMSetBlendState(blendMax.Get(), bf, 0xFFFFFFFF); // nearest glass wins (reversed depth: larger is nearer)
     hooks::ReplayDraw(ctx, a);
+    if (swapped) {
+        ctx->OMSetDepthStencilState(oldDs.Get(), oldRef);
+        ctx->RSSetState(oldRs.Get());
+    }
     if (outside) ++outsideDraws;
     else ++glassDraws;
 

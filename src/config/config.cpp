@@ -247,6 +247,9 @@ const std::vector<Field>& Schema() {
         f.push_back(BoolField("Glass", "OtherWindows", "Simulate water on roof glass and lower door windows when the truck has them", &C::otherWindows));
         f.push_back(BoolField("Glass", "UseGameGlass", "Put the water only on the truck's real glass, taken from the game's own glass rendering",
                               &C::useGameGlass));
+        f.push_back(BoolField("Glass", "GlassReplayTolerance",
+                              "The game's glass found again with a depth test that lets through a layer another plugin draws on the glass itself (TM True Realism's body pass): without it the side windows' water can come and go frame to frame",
+                              &C::glassReplayTolerance));
         f.push_back(EnumField("Glass", "GameDrops", "The game's own raindrops on its glass: hidden while the plugin draws its water, or kept",
                               &C::gameDrops, {GameDrops::Hide, GameDrops::Keep}));
         f.push_back(BoolField("Glass", "BlankGameDrops",

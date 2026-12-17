@@ -136,6 +136,7 @@ struct Config {
     float glassCenterX = 0.55f;   // m, lateral offset of the glass centre from the driver's eyes (+ = right)
     float cabinDepth = 1.6f;      // m: surfaces nearer than this (dashboard, pillars, roof) never show water (0 = off)
     bool useGameGlass = true;     // water only on the truck's own glass, taken from the game's glass draw calls
+    bool glassReplayTolerance = true; // the game's glass replayed with a depth test that lets a layer drawn on the glass itself (TM True Realism) through
     bool sideWindows = true;
     bool otherWindows = true; // roof glass and lower door windows, when the truck has them
 
