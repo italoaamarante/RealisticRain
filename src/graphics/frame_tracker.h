@@ -393,6 +393,12 @@ private:
     static std::string FormatCounts(const RenderCounts& c);
     RenderCounts counts_, totals_;
     int frameReadyBy_ = 0;     // 0 not ready, 1 a pass end, 2 the game's copy, 3 before its discard
+    // The depth taken again at the game's own copy when a pass end came first this frame (TM True Realism, 2026-12-16): a layer's
+    // pass that binds the scene depth and leaves it before the cabin is drawn ended "the pass" early in one frame of two - the
+    // cabin's interior missing from the depth in every other picture (the GameGlass view's instrument covers changing colour frame
+    // by frame), the side window's water by the A-pillar shown and hidden with it. The game's copy is the moment it is whole.
+    bool retakenAtCopy_ = false;
+    bool retakeLogged_ = false;
     bool frameHudDraw_ = false; // the water's point was the HUD's first draw
     bool frameDropSeen_ = false, frameDropKept_ = false, frameDropOtherView_ = false, frameDropOffDepth_ = false;
     UINT frameUiDraws_ = 0, frameBbFullscreen_ = 0;

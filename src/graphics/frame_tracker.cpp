@@ -723,6 +723,17 @@ void FrameTracker::OnAfterCopy(ID3D11Resource* dst, ID3D11Resource* src) {
     } else if (depthReadyFired_ && src && src == sceneDepthId_) {
         ++counts_.copiesAfterReady; // (another copy of it once taken: a layer's, such as ReShade's depth add-on)
         frameCopied_ = true;
+        // Taken at a pass end before: the game's own copy, later in the frame, has the whole scene - taken again there, once.
+        if (frameReadyBy_ == 1 && !retakenAtCopy_ && HasSceneDepth() && SceneDepthFilled()) {
+            retakenAtCopy_ = true;
+            if (!retakeLogged_) {
+                retakeLogged_ = true;
+                LogInfo("Scene depth: a pass end came before the game's own copy of its depth (another layer's pass, such as TM True Realism's): "
+                        "the depth is taken again at the game's copy, where the whole scene is in it");
+            }
+            if (captureFramesLeft_ > 0) Log("  -- scene depth taken again (game copy after a pass end)");
+            DepthReady(src);
+        }
     }
 }
 
@@ -1012,6 +1023,7 @@ void FrameTracker::EndFrame() {
         f.depthH = static_cast<std::uint16_t>(sceneDepthId_ ? std::min<UINT>(sceneDepthInfo_.height, 65535) : 0);
     }
     frameReadyBy_ = 0;
+    retakenAtCopy_ = false;
     frameHudDraw_ = frameDropSeen_ = frameDropKept_ = frameDropOtherView_ = frameDropOffDepth_ = false;
     frameDepthSwitched_ = frameDepthLost_ = frameCopied_ = frameCleared_ = false;
     frameUiDraws_ = frameBbFullscreen_ = 0;
