@@ -358,6 +358,23 @@ void Watch() {
         const double t = Now();
         // the burst request
         {
+            // ALT+1..4: the Realistic Rain harness's wiper overrides (A/B of which blade reading the water is wiped with)
+            static bool wasAlt[4] = {};
+            static const char* cmds[4] = {"override bladepicture 0", "override bladelag 1", "override bladelag 0", "override clear"};
+            static const int tones[4] = {700, 900, 1100, 400};
+            const bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+            for (int k = 0; k < 4; ++k) {
+                const bool down = alt && (GetAsyncKeyState('1' + k) & 0x8000);
+                if (down && !wasAlt[k]) {
+                    FILE* c = _wfopen((g_dir + L"RealisticRainPlugin.commands").c_str(), L"a");
+                    if (c) fprintf(c, "%s\n", cmds[k]), fclose(c);
+                    Log("ALT+%d: Realistic Rain '%s'", k + 1, cmds[k]);
+                    Beep(tones[k], 150);
+                }
+                wasAlt[k] = down;
+            }
+        }
+        if (false) {
             static bool was = false;
             const bool f11 = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_F11) & 0x8000);
             if (f11 && !was) {
@@ -369,7 +386,7 @@ void Watch() {
         }
         const std::wstring req = g_dir + L"PresentProbe.burst";
         // CTRL+SHIFT+F10 in the game: the probe's burst and the Realistic Rain harness's at once (its burst of the same frames)
-        const bool hot = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState(VK_F10) & 0x8000);
+        const bool hot = false; // (the burst by hotkey froze the game for half a minute: by the request file only)
         if (g_burstLeft == 0 && (hot || GetFileAttributesW(req.c_str()) != INVALID_FILE_ATTRIBUTES)) {
             DeleteFileW(req.c_str());
             if (hot) {
