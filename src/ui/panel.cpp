@@ -1862,6 +1862,8 @@ void KeyValue(const char* key, const char* value, ImU32 col = pal::kText) {
     RowEnd(o, 20);
 }
 
+void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Menu); // (defined below)
+
 void PageWipers(Plugin& p, Edits& e, const Live& L) {
     Config& c = p.MutableConfig();
     const RuntimeStats& s = p.Stats();
@@ -1992,7 +1994,7 @@ void PageGlass(Plugin& p, Edits& e, const Live&) {
 }
 
 // The hotkey rows: the panel's own and the air conditioning's. Both change by capture (Plugin::BeginHotkeyCapture).
-void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Menu) {
+void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which) {
     const Config& c = p.MutableConfig();
     const bool menu = which == Plugin::HotkeyTarget::Menu;
     const bool menu2 = which == Plugin::HotkeyTarget::MenuSecondary;
