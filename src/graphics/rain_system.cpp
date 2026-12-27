@@ -16198,47 +16198,6 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
                     stats.sprayMicroDeposit = f.sprayMicroDeposit;
                 }
             }
-            // The washer (src/simulation/glass_dirt.h) squirts into this same water, by the spray's own way in: its drops are the
-            // plugin's drops, and the blades take them and leave their marks as with the rain's. The windshield only.
-            const double squirt = m.time - m.dirt.WashTime();
-            if (i == 0 && cfg.dirtEnabled && m.dirt.WashTime() >= 0.0 && squirt >= 0.0 && squirt < sim::kWasherSprayS && plane.width > 0.0 &&
-                plane.height > 0.0) {
-                const bool blades = cfg.washerNozzle == WasherNozzle::Blades;
-                const float high = static_cast<float>(plane.height);
-                const float top = blades ? high : 0.55f * high; // (from the foot: full below this height, thinning above)
-                const double heightMean = std::max(sim::SprayHeightMean(0.0, high, top), 1e-3);
-                const float band[4] = {0.0f, high, top, static_cast<float>(1.0 / heightMean)};
-                const float lateral[4] = {0.0f, static_cast<float>(0.45 * plane.width), hlsl::kFxSprayLateralMost, 0.0f};
-                const float4 b4(band[0], band[1], band[2], band[3]), l4(lateral[0], lateral[1], lateral[2], lateral[3]);
-                double most = 0.0, sum = 0.0;
-                for (int y = 0; y < 9; ++y)
-                    for (int x = 0; x < 9; ++x) {
-                        const double sh = hlsl::FxSprayShare(y / 8.0f, static_cast<float>((x / 8.0 - 0.5) * plane.width), b4, l4);
-                        most = std::max(most, sh);
-                        sum += sh;
-                    }
-                const double mean = std::max(sum / 81.0, 1e-6);
-                most = std::max(most, mean);
-                for (int e = 0; e < 4; ++e) {
-                    f.sprayBand[e] = band[e];
-                    f.sprayLateral[e] = lateral[e];
-                }
-                f.sprayIssue = static_cast<float>(std::clamp(most / mean, 1.0, 20.0));
-                f.sprayAccept = static_cast<float>(1.0 / most);
-                f.sprayCandidates = static_cast<float>(1100.0 * plane.width * plane.height * mean);
-                const sim::SprayMicro wet = sim::SprayMicroRates(8.0, 8.0);
-                f.sprayMicroDeposit = static_cast<float>(wet.deposit);
-                f.sprayMicroRadius = static_cast<float>(wet.radiusMm);
-                f.sprayMicroCoarsen = static_cast<float>(wet.coarsen);
-                f.sprayDensity = 0.45f;
-                f.sprayCrown = 0.35f;
-                f.sprayFacing = 1.0f;
-                f.sprayVel[0] = 0.0f;
-                f.sprayVel[1] = 0.0f;
-                f.spraySize = 0.42f;
-                f.microOn = true;
-                m.fxWetAt = m.time;
-            }
         }
         sim::SpawnFrameStats sfs;
         // A pane that starts in the rain (a window measured for the first time, a truck loaded in the rain) starts with the
@@ -16727,8 +16686,6 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
                    ov.testWindows || ov.testGlass.has_value() || (cfg.debugMode && cfg.debugView != DebugView::None) || m.wiperDumpLeft > 0;
         // (the reference water's own read-back: its pane's mean cover of drops and trail - RunFx)
         wet = wet || (m.fxOn && m.time - m.fxWetAt < 5.0);
-        // (the washer on dry glass: the water's simulation wakes to take it)
-        wet = wet || (cfg.dirtEnabled && m.dirt.WashTime() >= 0.0 && m.time - m.dirt.WashTime() < 2.0);
         // (the spray of the vehicle ahead wets the glass whatever the sky does: the road's water after the rain)
         wet = wet || m.followSpray.active;
         bool starting = false;
@@ -18833,7 +18790,7 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
             if (i == 0 && dirtShows) {
                 k.dirt0 = float4(static_cast<float>(dirt.Level()), static_cast<float>(dirt.WashedLevel()), static_cast<float>(dirt.WashTime()),
                                  static_cast<float>(dirt.EarlierLevel()));
-                k.dirt1 = float4(static_cast<float>(dirt.EarlierTime()), cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f, fxOn && fxShared.ok ? 1.0f : 0.0f, 0.0f);
+                k.dirt1 = float4(static_cast<float>(dirt.EarlierTime()), cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f, 0.0f, 0.0f);
                 dirtK = k;
             }
             Composite(pane, k, vDepthValid, rect);

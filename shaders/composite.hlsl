@@ -4465,8 +4465,7 @@ float4 PSDirt(VSOut i) : SV_Target {
 
     // The washer's water: drops that land with the squirt (from the glass's foot) or behind the blades, until a blade takes them.
     const float washAt = K.dirt0.z;
-    // (with the reference water on, the washer's water is real drops in it: K.dirt1.z - nothing is painted here)
-    if (washAt >= 0.0f && now - washAt < 9.0f && K.dirt1.z < 0.5f) {
+    if (washAt >= 0.0f && now - washAt < 9.0f) {
         // The wet sheet: it bends the road behind it and runs down the glass until a blade takes it, which leaves a
         // thin sheen drying behind the blade - the wiped arc shows.
         float wet = 0.0f;
