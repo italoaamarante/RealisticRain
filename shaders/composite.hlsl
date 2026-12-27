@@ -4461,20 +4461,32 @@ float4 PSDirt(VSOut i) : SV_Target {
     uint fw, fh;
     g_wipe.GetDimensions(fw, fh);
     const float now = K.proj.w;
-    float since = 1e9f;
+    // The record is read over a small disc around g (a spiral of taps): the share of it a blade has passed since the washer was
+    // pressed says how clean this point is. That gives the cleaned area a smooth, soft edge the width of the blade's rubber,
+    // where the record's own texels (or a few taps far apart) showed it as a staircase.
+    float since = 1e9f, covHere = 0.0f, covEarlier = 0.0f;
+    const float washAt = K.dirt0.z;
     if (fw > 0u) {
         const float2 field = float2((float)fw, (float)fh);
-        since = SinceWipe(g, field);
-        since = min(since, min(SinceWipe(g + float2(0.07f, 0.0f), field), SinceWipe(g - float2(0.07f, 0.0f), field)));
-        since = min(since, min(SinceWipe(g + float2(0.0f, 0.07f), field), SinceWipe(g - float2(0.0f, 0.07f), field)));
+        const float2 ragged = (float2(DirtNoise(g * 90.0f), DirtNoise(g * 90.0f + 17.0f)) - 0.5f) * 0.008f; // (dust comes off unevenly)
+        [loop] for (uint tap = 0u; tap < 32u; ++tap) {
+            const float turn = 2.39996323f * (float)tap;
+            const float2 at = g + ragged + 0.065f * sqrt(((float)tap + 0.5f) / 32.0f) * float2(cos(turn), sin(turn));
+            const float s = SinceWipe(at, field);
+            since = min(since, s);
+            if (washAt >= 0.0f && now - s > washAt + 0.35f) covHere += 1.0f / 32.0f;
+            if (K.dirt1.x >= 0.0f && now - s > K.dirt1.x + 0.35f) covEarlier += 1.0f / 32.0f;
+        }
     }
     const float wiped = now - since;
-    const float washAt = K.dirt0.z;
-    const bool washedHere = washAt >= 0.0f && wiped > washAt + 0.35f;
-    const bool washedEarlier = K.dirt1.x >= 0.0f && wiped > K.dirt1.x + 0.35f;
+    const float cleanHere = smoothstep(0.04f, 0.55f, covHere), cleanEarlier = smoothstep(0.04f, 0.55f, covEarlier);
+    const bool washedHere = cleanHere > 0.5f;
+    const bool washedEarlier = cleanEarlier > 0.5f;
     float level = K.dirt0.x;
-    if (washedHere) level = K.dirt0.x - K.dirt0.y + 0.03f * K.dirt0.y;
-    else if (washedEarlier) level = K.dirt0.x - K.dirt0.w + 0.03f * K.dirt0.w;
+    level = lerp(level, K.dirt0.x - K.dirt0.w + 0.03f * K.dirt0.w, cleanEarlier);
+    level = lerp(level, K.dirt0.x - K.dirt0.y + 0.03f * K.dirt0.y, cleanHere);
+    // (the thin line of dust the rubber leaves along the edge of what it cleaned)
+    const float ridge = 4.0f * cleanHere * (1.0f - cleanHere);
     level = saturate(level);
 
     const float px = max(z * 2.0f * FovTan().y * K.screen.w, 1e-5f); // m of glass a pixel spans
@@ -4487,6 +4499,7 @@ float4 PSDirt(VSOut i) : SV_Target {
     const float veil = 0.65f * DirtNoise(g * 7.0f) + 0.35f * DirtNoise(g * 29.0f);
     const float foot = lerp(1.35f, 0.75f, saturate(g.y / max(K.glass.y, 0.1f)));
     DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.07f + 0.19f * veil) * foot));
+    DirtOver(colour, alpha, float3(0.80f, 0.68f, 0.48f) * light, saturate(0.09f * ridge * K.dirt0.x));
     [loop] for (uint layer = 0u; layer < 2u; ++layer) {
         const float cell = layer == 0u ? 0.034f : 0.085f;
         const float2 q = g / cell;

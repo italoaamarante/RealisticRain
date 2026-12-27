@@ -396,7 +396,7 @@ struct RainSystem::Impl {
     ComPtr<ID3D11Buffer> sheetSubstepCb[hlsl::kSheetMaxSubsteps];
     ComPtr<ID3D11ComputeShader> csWipeStrokes;
     // The windshield's wipe record for its dirt (shaders/fields.hlsl CSDirtWipe), whichever water runs.
-    static constexpr UINT kDirtWipeW = 512, kDirtWipeH = 256;
+    static constexpr UINT kDirtWipeW = 1024, kDirtWipeH = 512;
     ComPtr<ID3D11ComputeShader> csDirtWipe;
     ComPtr<ID3D11Texture2D> dirtWipe;
     ComPtr<ID3D11ShaderResourceView> dirtWipeSrv;
