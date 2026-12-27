@@ -191,6 +191,7 @@ constexpr BoolField kBools[] = {
     {"Climate", "FogHint", &C::fogHint, "Aviso do embaçado",
      "Na primeira vez que o vidro embaça em cada sessão, mostra na tela por alguns segundos o atalho do ar-condicionado.", kPageClimate},
     {"Dirt", "Enabled", &C::dirtEnabled, "Vidro sujo", "Poeira da estrada no para-brisa, limpa com o borrifador e o limpador.", kPageWipers},
+    {"Dirt", "AutoWipe", &C::washerWipes, "Limpador junto", "O borrifador liga o limpador por algumas passadas e desliga. Usa a tecla do limpador do jogo (P).", kPageWipers},
 };
 
 template <class E> int GetEnum(const Config& c, E Config::*m) { return static_cast<int>(c.*m); }
@@ -408,6 +409,7 @@ constexpr TextEn kBoolsEn[] = {
     {"Climate", "FogHint", "Fog hint", nullptr,
      "The first time the glass fogs up in each session, shows the air conditioning's hotkey on screen for a few seconds."},
     {"Dirt", "Enabled", "Dirty glass", nullptr, "Road dust on the windshield, taken off with the washer and the wipers."},
+    {"Dirt", "AutoWipe", "Wipe with it", nullptr, "The washer runs the wipers for a few passes and stops them. Uses the game's wiper key (P)."},
 };
 
 constexpr const char* kQualityLabelsEn[] = {"LOW", "MEDIUM", "HIGH", "ULTRA", "EXPERIMENTAL"};

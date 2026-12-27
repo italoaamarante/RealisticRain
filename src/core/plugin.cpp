@@ -5,6 +5,7 @@
 #include <psapi.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cmath>
 #include <cstring>
@@ -1071,7 +1072,79 @@ bool Plugin::HotkeyPressed(const Hotkey& hk, bool& wasDown) {
     return pressed;
 }
 
+namespace {
+double WipeClock() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+void SendScan(unsigned short scan, bool up) {
+    INPUT in{};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wScan = scan;
+    in.ki.dwFlags = KEYEVENTF_SCANCODE | (up ? KEYEVENTF_KEYUP : 0);
+    SendInput(1, &in, sizeof(in));
+}
+} // namespace
+
+// The washer's wipers: the game's wiper key is pressed until the lever is on, a few passes go by, and it is pressed until the
+// telemetry says off again. Nothing when the driver already has them on.
+void Plugin::StartAutoWipe() {
+    if (!config_.washerWipes) return;
+    const double now = WipeClock();
+    if (wipeStage_ == 1 || wipeStage_ == 2) {
+        wipeEnd_ = now + 4.5;
+        return;
+    }
+    if (telemetry_.Latest().wipers) {
+        if (wipeStage_ == 3) wipeStage_ = 2, wipeEnd_ = now + 4.5;
+        return;
+    }
+    wipeStage_ = 1;
+    wipeTaps_ = 0;
+    wipeNext_ = now;
+    wipeEnd_ = now + 4.5;
+}
+
+void Plugin::RunAutoWipe() {
+    const double now = WipeClock();
+    if (wipeScan_ != 0) {
+        if (now >= wipeRelease_) {
+            SendScan(wipeScan_, true);
+            wipeScan_ = 0;
+        }
+        return;
+    }
+    if (wipeStage_ == 0 || now < wipeNext_) return;
+    const game::TelemetrySnapshot t = telemetry_.Latest();
+    if (t.paused || GetForegroundWindow() != hwnd_) return;
+    // (the washer's own ALT still held would make it ALT+P)
+    if ((GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_SHIFT)) & 0x8000) return;
+    auto tap = [&] {
+        wipeScan_ = static_cast<unsigned short>(MapVirtualKeyW(config_.wiperKey.vk, MAPVK_VK_TO_VSC));
+        if (wipeScan_ != 0) SendScan(wipeScan_, false);
+        wipeRelease_ = now + 0.08;
+    };
+    if (wipeStage_ == 1) {
+        if (wipeTaps_ < 2) {
+            tap();
+            ++wipeTaps_;
+            wipeNext_ = now + 0.35;
+        } else if (t.wipers) {
+            wipeStage_ = 2;
+        } else if (now > wipeEnd_ - 3.0) {
+            LogInfo("Washer: the wipers did not come on with [Dirt] WiperKey - set it to the game's wiper key");
+            wipeStage_ = 0;
+        }
+    } else if (wipeStage_ == 2) {
+        if (now >= wipeEnd_) wipeStage_ = 3, wipeTaps_ = 0;
+    } else if (t.wipers && wipeTaps_ < 6) {
+        tap();
+        ++wipeTaps_;
+        wipeNext_ = now + 0.5;
+    } else {
+        wipeStage_ = 0;
+    }
+}
+
 void Plugin::PollHotkey() {
+    RunAutoWipe();
     // The keyboard is the plugin's only while a hotkey is being changed (else the game's, the panel open or not: input_hooks.h).
     hooks::SetGameKeyboardBlocked(capture_ != HotkeyTarget::None);
     if (capture_ != HotkeyTarget::None || GetForegroundWindow() != hwnd_) {
@@ -1089,6 +1162,7 @@ void Plugin::PollHotkey() {
         washerHotkeyWasDown_ = false;
     } else if (HotkeyPressed(config_.washerHotkey, washerHotkeyWasDown_) && rain_) {
         rain_->Wash();
+        StartAutoWipe();
         LogInfo("Washer ({})", FormatHotkey(config_.washerHotkey));
     }
     // Without the interior fog (Climate InteriorFog, off by default) there is no air conditioning: its key is the game's alone.

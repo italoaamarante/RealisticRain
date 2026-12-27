@@ -149,6 +149,8 @@ struct Config {
     float dirtAmount = 1.0f;                      // how fast the dust settles (1: faint after about 20 km, full after 80 km)
     WasherNozzle washerNozzle = WasherNozzle::Base;
     Hotkey washerHotkey{'J', false, false, true}; // ALT+J: squirt the washer
+    bool washerWipes = true;                      // the washer runs the truck's wipers for a few passes (presses the game's wiper key)
+    Hotkey wiperKey{'P', false, false, false};    // the game's own wiper key
 
     // [Climate] the cabin's air: condensation on the inside of the glass in rain, cleared by the air conditioning
     bool interiorFog = false;       // the glass fogs up on the inside in rain while the air conditioning is off

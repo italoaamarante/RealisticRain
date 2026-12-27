@@ -70,7 +70,7 @@ struct Live {
 // Session state (the panel keeps nothing on disk besides the .cfg).
 int g_page = kPageRain;
 // The wipers page holds one card more (dirty glass) under its first: the panel is taller there.
-float PanelHeight() { return g_page == kPageWipers ? 420.0f : kH; }
+float PanelHeight() { return g_page == kPageWipers ? 452.0f : kH; }
 bool g_compact = false;
 int g_requestedPage = -1; // SetPanelPage: kept until that page is drawn
 bool g_wasOpen = false;
@@ -1897,12 +1897,13 @@ void PageWipers(Plugin& p, Edits& e, const Live& L) {
     }
     EndCard();
 
-    if (BeginCard("##card.wipers.dirt", 0, 180, 170, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
+    if (BeginCard("##card.wipers.dirt", 0, 180, 202, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
         BoolRow(e, c, &C::dirtEnabled);
         if (c.dirtEnabled) {
             FloatRow(e, c, &C::dirtAmount);
             EnumRow(e, c, FindEnum("Dirt", "Nozzle"), kOriginColors, nullptr);
             HotkeyRow(p, Plugin::HotkeyTarget::Washer);
+            BoolRow(e, c, &C::washerWipes);
         }
     }
     EndCard();

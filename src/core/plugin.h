@@ -206,6 +206,8 @@ private:
     void OnGameCopy(ID3D11Resource* dst, ID3D11Resource* src);
     void PollHotkey();
     bool HotkeyPressed(const Hotkey& hotkey, bool& wasDown);
+    void StartAutoWipe();
+    void RunAutoWipe(); // (every frame: presses and releases the game's wiper key)
     void PollConfigFile();
     void ApplyConfigSideEffects();
     void RefreshActiveConfig();
@@ -421,6 +423,9 @@ private:
     std::uint64_t upscalerCheckAt_ = 0; // GetTickCount64 of the next look for one
     LARGE_INTEGER qpcFreq_{}, lastPresent_{};
     bool hotkeyWasDown_ = false, hotkey2WasDown_ = false, acHotkeyWasDown_ = false, washerHotkeyWasDown_ = false;
+    int wipeStage_ = 0, wipeTaps_ = 0;    // 0 idle, 1 switching on, 2 wiping, 3 switching off
+    double wipeNext_ = 0.0, wipeEnd_ = 0.0, wipeRelease_ = 0.0;
+    unsigned short wipeScan_ = 0;         // the key held down now (0: none)
     HotkeyTarget capture_ = HotkeyTarget::None;
     bool acOn_ = false; // the switch while there is no rain system to hold it
     bool fogHintDone_ = false;  // shown, or not needed: the player switched the air conditioning this session

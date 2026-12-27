@@ -261,6 +261,8 @@ const std::vector<Field>& Schema() {
         f.push_back(EnumField("Dirt", "Nozzle", "Where the washer's water comes from: the foot of the windshield or the wiper blades", &C::washerNozzle,
                               {WasherNozzle::Base, WasherNozzle::Blades}));
         f.push_back(HotkeyField("Dirt", "WasherHotkey", "Squirts the windshield washer (e.g. ALT+J, F9)", &C::washerHotkey));
+        f.push_back(BoolField("Dirt", "AutoWipe", "The washer also runs the wipers for a few passes, then stops them", &C::washerWipes));
+        f.push_back(HotkeyField("Dirt", "WiperKey", "The key the game has on the wipers (ETS2: P)", &C::wiperKey));
         // Climate
         f.push_back(BoolField("Climate", "InteriorFog", "The inside of the glass fogs up in rain until the air conditioning (the plugin's own, ALT+C) clears it; off: no fog and no air conditioning", &C::interiorFog));
         f.push_back(FloatField("Climate", "FogStrength", "How thick the fog on the inside of the glass gets", &C::fogStrength, 0.0f, 2.0f));
