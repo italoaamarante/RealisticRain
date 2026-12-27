@@ -4486,11 +4486,11 @@ float4 PSDirt(VSOut i) : SV_Target {
                 const float u = (g.x - nx) / half_; // -1..1 across the fan: lines of equal u spread from the nozzle
                 const float edge = saturate(1.0f - u * u);
                 if (edge <= 0.0f || y > top) continue;
-                const float thin = 1.0f / (1.0f + 2.4f * y);
+                const float thin = 1.0f / (1.0f + 1.3f * y);
                 const float tipFade = saturate((top - y) / 0.22f);
                 const float inAir = saturate((front - y) / 0.10f) * saturate((y - tail) / 0.14f);
                 const float2 flow = float2(u * 11.0f + 7.0f * (float)n, (y - speed * t) * 7.0f);
-                const float streak = 0.35f + 1.30f * smoothstep(0.25f, 0.85f, 0.65f * DirtNoise(flow) + 0.35f * DirtNoise(flow * 2.7f));
+                const float streak = 0.20f + 1.70f * smoothstep(0.30f, 0.80f, 0.65f * DirtNoise(flow) + 0.35f * DirtNoise(flow * 2.7f));
                 jet = max(jet, edge * inAir * thin * tipFade * streak);
                 const float landed = t - y / speed;
                 if (landed > 0.0f && !(wiped >= washAt + 0.3f && wiped > washAt + y / speed))
@@ -4508,9 +4508,9 @@ float4 PSDirt(VSOut i) : SV_Target {
         }
         if (jet > 0.0f) {
             const float3 through = g_scene.SampleLevel(g_linear, i.uv, 3.0f).rgb;
-            DirtOver(colour, alpha, through * 0.55f + light * 1.1f + 0.05f, saturate(jet * 0.62f));
+            DirtOver(colour, alpha, through * 0.45f + light * 1.5f + 0.16f, saturate(jet * 0.82f));
         }
-        if (grain > 0.0f) DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.0f + 0.10f), saturate(grain * 0.55f));
+        if (grain > 0.0f) DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.0f + 0.30f), saturate(grain * 0.75f));
     }
 
     alpha *= saturate(K.glass.z);
