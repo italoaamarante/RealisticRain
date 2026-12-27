@@ -19221,6 +19221,7 @@ bool RainSystem::DumpDrops(const std::filesystem::path& csv) {
 // ---- the cabin's air and the condensation inside its glass (src/simulation/cabin_fog.h)
 void RainSystem::SetAirConditioning(bool on) { impl_->acOn = on; }
 void RainSystem::Wash() { impl_->washAsked = true; }
+void RainSystem::Soil() { impl_->dirt.Soil(); }
 bool RainSystem::AirConditioning() const { return impl_->overrides.airConditioning.value_or(impl_->acOn); }
 float RainSystem::BlowerLevel() const { return static_cast<float>(impl_->cabinFog.Blower()); }
 void RainSystem::AssumeDry() {

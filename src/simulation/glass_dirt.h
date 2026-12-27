@@ -20,6 +20,11 @@ public:
     // The washer's key. `now`: the simulation's clock (the wipe record's). `wiped`: a blade has wiped since the press before.
     void Wash(double now, bool wiped);
     void Clear();
+    // The panel's test button: the fullest dust at once, no wash on record.
+    void Soil() {
+        Clear();
+        level_ = 1.0;
+    }
 
     double Level() const { return level_; }                 // 0..1
     double WashedLevel() const { return washedLevel_; }     // at the last press

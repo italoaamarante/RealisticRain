@@ -1083,6 +1083,10 @@ void SendScan(unsigned short scan, bool up) {
 }
 } // namespace
 
+void Plugin::SoilGlass() {
+    if (rain_) rain_->Soil();
+}
+
 // The washer's wipers: the game's wiper key is pressed until the lever is on, a few passes go by, and it is pressed until the
 // telemetry says off again. Nothing when the driver already has them on.
 void Plugin::StartAutoWipe() {

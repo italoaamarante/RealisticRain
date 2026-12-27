@@ -110,6 +110,7 @@ public:
     void RequestReport() { reportRequested_ = true; }
     const std::filesystem::path& LastReport() const { return lastReport_; }
     void RequestFrameCapture(int frames);
+    void SoilGlass();
     void SetDrawSkip(int pass, int first, int count) { tracker_.SetDrawSkip(pass, first, count); }
     void SetRainProbe(int frames) { tracker_.SetRainProbe(frames); }
     void ApplyWeatherPreset(WeatherPreset preset);
