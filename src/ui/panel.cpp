@@ -69,8 +69,8 @@ struct Live {
 
 // Session state (the panel keeps nothing on disk besides the .cfg).
 int g_page = kPageRain;
-// The wipers page holds one card more (dirty glass) under its first: the panel is taller there.
-float PanelHeight() { return g_page == kPageWipers ? 582.0f : kH; }
+// The dirty glass page holds one tall card: the panel is taller there.
+float PanelHeight() { return g_page == kPageDirt ? 412.0f : kH; }
 bool g_compact = false;
 int g_requestedPage = -1; // SetPanelPage: kept until that page is drawn
 bool g_wasOpen = false;
@@ -445,50 +445,6 @@ void DrawLamp(ImDrawList* dl, Icon ic, ImVec2 o, const Factor& f, double wiperAn
     DrawIcon(dl, ic, o, f.lit ? f.color : pal::kStrong, wiperAngle);
 }
 
-// 20 x 20 weather tile icons (index = WeatherPreset).
-void DrawWeatherIcon(ImDrawList* dl, int preset, ImVec2 o, ImU32 col) {
-    auto P = [&](float x, float y) { return o + Px(x, y); };
-    const ImU32 c = Cl(col);
-    auto cloud = [&](float dy) {
-        dl->AddCircleFilled(P(6.5f, 11.5f - dy), Px(3.2f), c);
-        dl->AddCircleFilled(P(10.5f, 9 - dy), Px(4.4f), c);
-        dl->AddCircleFilled(P(14.2f, 11.8f - dy), Px(3), c);
-        dl->AddRectFilled(P(6.5f, 11.5f - dy), P(14.2f, 14.8f - dy), c);
-    };
-    switch (preset) {
-    case 0:
-        dl->AddCircle(P(10, 10), Px(8), c, 0, Px(1.6f));
-        TxtCentered(dl, P(10, 10), FontRole::Display, 12, col, "A");
-        break;
-    case 1:
-        dl->AddCircleFilled(P(10, 10), Px(3.6f), c);
-        for (int i = 0; i < 8; ++i) {
-            const float a = i * IM_PI / 4.0f;
-            const ImVec2 d(std::cos(a), std::sin(a));
-            dl->AddLine(P(10, 10) + d * Px(5.8f), P(10, 10) + d * Px(8.4f), c, Px(1.6f));
-        }
-        break;
-    case 2: cloud(0.0f); break;
-    case 3:
-        cloud(3.0f);
-        dl->AddLine(P(7, 15), P(6, 18), c, Px(1.6f));
-        dl->AddLine(P(10.5f, 15), P(9.5f, 18), c, Px(1.6f));
-        dl->AddLine(P(14, 15), P(13, 18), c, Px(1.6f));
-        break;
-    case 4: {
-        cloud(3.0f);
-        const ImVec2 bolt[] = {P(11.5f, 12.5f), P(8, 17), P(10.3f, 17), P(9, 20.5f), P(13, 15.2f), P(10.7f, 15.2f), P(12, 12.5f)};
-        dl->AddConcavePolyFilled(bolt, 7, c);
-        break;
-    }
-    default:
-        for (float x : {5.0f, 10.0f, 15.0f}) dl->AddLine(P(x, 3), P(x, 17), c, Px(1.4f));
-        dl->AddCircleFilled(P(5, 7), Px(2.2f), c);
-        dl->AddCircleFilled(P(10, 13), Px(2.2f), c);
-        dl->AddCircleFilled(P(15, 9), Px(2.2f), c);
-        break;
-    }
-}
 
 void DrawCross(ImDrawList* dl, ImVec2 c, ImU32 col) {
     dl->AddLine(c + Px(-5, -5), c + Px(5, 5), Cl(col), Px(1.6f));
@@ -1424,100 +1380,34 @@ const ImU32 kOriginColors[] = {pal::kAuto, pal::kManual, 0};
 void PageRain(Plugin& p, Edits& e, const Live& L) {
     Config& c = p.MutableConfig();
     const RuntimeStats& s = p.Stats();
-    if (BeginCard("##card.rain.source", 0, 0, 202, Tr("FONTE DA CHUVA", "RAIN SOURCE"), L.rain.chip, nullptr, L.rain.tip)) {
+    if (BeginCard("##card.rain.source", 0, 0, 138, Tr("CHUVA DO JOGO", "THE GAME'S RAIN"), L.rain.chip, nullptr, L.rain.tip)) {
         BoolRow(e, c, &C::rainSimulation);
-        EnumRow(e, c, FindEnum("Weather", "RainSource"), kOriginColors);
         {
             ImGui::PushID("Rain.Game");
             const ImVec2 o = RowBegin();
             bool hov = false;
             const bool unreadable = s.gameRainIntensity < 0;
             Label(o, unreadable ? Tr("Chuva do jogo (não lida)", "Game rain (unreadable)") : Tr("Chuva do jogo", "Game rain"), false, false, hov);
-            const bool manual = c.rainSource == RainSource::Manual;
-            BarReadout(ImGui::GetWindowDrawList(), o, std::max(0.0, s.gameRainIntensity), s.gameRainAtVehicle, manual ? pal::kText3 : pal::kAuto,
-                       unreadable ? "\xE2\x80\x94" : Num(s.gameRainIntensity, 2), manual ? pal::kText : pal::kAuto);
+            BarReadout(ImGui::GetWindowDrawList(), o, std::max(0.0, s.gameRainIntensity), s.gameRainAtVehicle, pal::kAuto,
+                       unreadable ? "\xE2\x80\x94" : Num(s.gameRainIntensity, 2), pal::kAuto);
             if (ImGui::IsMouseHoveringRect(o + Px(196, 0), o + Px(446, 32)) && ImGui::IsWindowHovered()) hov = true;
             if (hov)
                 Tip(Tr("Chuva do jogo", "Game rain"),
                     Tr("Intensidade de chuva definida pelo clima do jogo (barra) e a que efetivamente chega ao caminhão (marca branca), "
-                       "que é zero em túneis e em áreas sem chuva. Com a fonte Manual, a chuva do jogo segue a intensidade abaixo.",
+                       "que é zero em túneis e em áreas sem chuva.",
                        "Rain intensity set by the game's weather (bar) and the amount that actually reaches the truck (white mark), "
-                       "which is zero in tunnels and no-rain areas. With the Manual source the game's rain follows the intensity below."));
+                       "which is zero in tunnels and no-rain areas."));
             RowEnd(o);
             ImGui::PopID();
         }
-        RowOpts o;
-        if (c.rainSource == RainSource::Game && s.rainSource == "game") o.idle = Tr("a chuva vem do clima do jogo", "the rain comes from the game's weather");
-        else o.fill = pal::kManual;
-        char extra[192];
-        std::snprintf(extra, sizeof(extra), Tr("Este valor corresponde a %s, cerca de %s mm/h.", "This value corresponds to %s, about %s mm/h."),
-                      Zone(c.intensity), Num(sim::RainRateFromIntensity(c.intensity), 1));
-        o.extraFooter = extra;
-        // (moved by hand: no preset any more - the weather card shows Custom)
-        const float intensityBefore = c.intensity;
-        FloatRow(e, c, &C::intensity, o);
-        if (c.intensity != intensityBefore && c.weatherPreset != WeatherPreset::Custom) c.weatherPreset = WeatherPreset::Custom;
         FloatRow(e, c, &C::rainTransition);
-    }
-    EndCard();
-
-    // Weather: four presets that set the manual intensity - the game's rain follows it - and the game's sky (Plugin::ApplyWeatherPreset;
-    // the user, 2026-11-17: the old weather control, its Auto and Custom tiles, gone). Moving the intensity by hand afterwards makes it
-    // Custom (the source card above).
-    Chip wchip = Chip::Manual;
-    if (g_multiplayer) wchip = Chip::Multiplayer;
-    else if (s.memoryReport.find("console=false") != std::string::npos) wchip = Chip::NoConsole;
-    else if (c.rainSource == RainSource::Game) wchip = Chip::GameDecides;
-    char weather[128];
-    std::snprintf(weather, sizeof(weather), Tr("Tempo: %s", "Weather: %s"), WeatherWord(s.gameWeather));
-    char weatherLine[160];
-    if (c.rainSource == RainSource::Manual && c.weatherPreset == WeatherPreset::Custom)
-        std::snprintf(weatherLine, sizeof(weatherLine), "%s Â· %s", Tr("PERSONALIZADO", "CUSTOM"), weather);
-    else
-        std::snprintf(weatherLine, sizeof(weatherLine), "%s", weather);
-    if (BeginCard("##card.rain.weather", kCol2, 0, 154, Tr("CLIMA", "WEATHER"), wchip, weatherLine)) {
-        const EnumField* pf = FindEnum("Weather", "WeatherPreset");
-        // (the preset field's options 1..4: Clear, Cloudy, Rain, Storm - 0 Auto and 5 Custom are no tiles)
-        const char* tips[4] = {
-            Tr("Céu limpo, sem chuva: a intensidade vai a 0 e a chuva do jogo junto.", "Clear sky, no rain: the intensity goes to 0 and the game's rain with it."),
-            Tr("Céu nublado, sem chuva: a intensidade vai a 0 e a chuva do jogo junto.", "Overcast sky, no rain: the intensity goes to 0 and the game's rain with it."),
-            Tr("Chuva moderada: a intensidade vai a 0,50 e a chuva do jogo acompanha; cada clique sorteia um céu de chuva.",
-               "Moderate rain: the intensity goes to 0.50 and the game's rain follows it; each click draws a rain sky at random."),
-            Tr("Tempestade: a intensidade vai a 1,00 e a chuva do jogo acompanha; cada clique sorteia um céu de chuva.",
-               "Storm: the intensity goes to 1.00 and the game's rain follows it; each click draws a rain sky at random.")};
-        const ImVec2 o = RowBegin();
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        for (int k = 0; k < 4 && pf; ++k) {
-            const int i = k + 1;
-            const ImVec2 tmin = o + Px(229.0f * static_cast<float>(k % 2), 2.0f + 42.0f * static_cast<float>(k / 2));
-            ImGui::PushID(i);
-            ImGui::SetCursorScreenPos(tmin);
-            if (ImGui::InvisibleButton("##tile", Px(221, 34))) {
-                p.ApplyWeatherPreset(static_cast<WeatherPreset>(pf->values[i]));
-                g_savedAt = ImGui::GetTime();
-                g_saveOk = true;
-            }
-            const bool hv = ImGui::IsItemHovered();
-            const bool chosen = c.rainSource == RainSource::Manual && static_cast<int>(c.weatherPreset) == pf->values[i];
-            const ImVec2 tmax = tmin + Px(221, 34);
-            dl->AddRectFilled(tmin, tmax, Cl(hv || chosen ? pal::kHover : pal::kControl), Px(6));
-            if (chosen) dl->AddRect(tmin, tmax, Cl(pal::kManual), Px(6), Px(1.5f));
-            else dl->AddRect(tmin, tmax, Cl(pal::kLineCard), Px(6), Thin());
-            const ImU32 fg = hv || chosen ? pal::kText : pal::kText2;
-            DrawWeatherIcon(dl, i, tmin + Px(10, 7), fg);
-            TxtFit(dl, ImVec2(tmin.x + Px(38), tmin.y + (Px(34) - FontPx(FontRole::Display, 12)) * 0.5f), FontRole::Display, 12, fg, OptionOf(*pf, i), Px(172));
-            if (HoverTip())
-                Tip(OptionOf(*pf, i), tips[k], g_multiplayer ? Tr("No TruckersMP, nenhum comando é enviado ao jogo.", "In TruckersMP no command is sent to the game.") : nullptr);
-            ImGui::PopID();
-        }
-        RowEnd(o, 80);
     }
     EndCard();
 
     char cover[128];
     std::snprintf(cover, sizeof(cover), "%s, %d %%", s.coverFactor >= 0.5 ? Tr("coberto", "covered") : Tr("céu aberto", "open sky"),
                   static_cast<int>(std::lround(std::clamp(s.coverFactor, 0.0, 1.0) * 100.0)));
-    if (BeginCard("##card.rain.cover", kCol2, 164, 106, Tr("COBERTURA", "COVER"), L.cover.chip, c.coverDetection ? cover : nullptr, L.cover.tip)) {
+    if (BeginCard("##card.rain.cover", kCol2, 0, 106, Tr("COBERTURA", "COVER"), L.cover.chip, c.coverDetection ? cover : nullptr, L.cover.tip)) {
         BoolRow(e, c, &C::coverDetection, Tone::Auto);
         RowOpts o;
         if (!c.coverDetection) o.idle = Tr("a detecção de cobertura está desligada", "cover detection is off");
@@ -1574,8 +1464,7 @@ void PageGraphics(Plugin& p, Edits& e, const Live&) {
     case kGfxRain:
         // The water look first: Newest (the new water) or Legacy (the old one). The user, 2026-11-16: "escolher entre a nova chuva:
         // Newest ou a Legacy que é a antiga".
-        if (BeginCard("##card.gfx.rain", 0, T, 234, Tr("CHUVA NO VIDRO", "RAIN ON THE GLASS"))) {
-            EnumRow(e, c, FindEnum("Visual", "WaterLook"));
+        if (BeginCard("##card.gfx.rain", 0, T, 202, Tr("CHUVA NO VIDRO", "RAIN ON THE GLASS"))) {
             for (auto m : {&C::refraction, &C::distortion, &C::reflection, &C::specular, &C::lensBlur}) FloatRow(e, c, m);
         }
         EndCard();
@@ -1866,6 +1755,38 @@ void KeyValue(const char* key, const char* value, ImU32 col = pal::kText) {
 
 void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Menu); // (defined below)
 
+// ---- DIRTY GLASS page (BINO QAP's additions): road dust, insects, the washer and the crack --------------------------------
+void PageDirt(Plugin& p, Edits& e, const Live&) {
+    Config& c = p.MutableConfig();
+    if (BeginCard("##card.dirt.glass", 0, 0, 340, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
+        BoolRow(e, c, &C::dirtEnabled);
+        if (c.dirtEnabled) {
+            FloatRow(e, c, &C::dirtAmount);
+            EnumRow(e, c, FindEnum("Dirt", "Strength"));
+            BoolRow(e, c, &C::dirtInsects);
+            BoolRow(e, c, &C::dirtRoad);
+            EnumRow(e, c, FindEnum("Dirt", "Nozzle"), kOriginColors, nullptr);
+            HotkeyRow(p, Plugin::HotkeyTarget::Washer);
+            BoolRow(e, c, &C::washerWipes);
+            if (Button2(Tr("Sujar agora", "Dirty it now"), 140)) p.SoilGlass();
+        }
+    }
+    EndCard();
+
+    if (BeginCard("##card.dirt.crack", kCol2, 0, 74, Tr("TRINCA", "CRACK"))) {
+        EnumRow(e, c, FindEnum("Dirt", "Crack"));
+    }
+    EndCard();
+
+    if (BeginCard("##card.dirt.credit", kCol2, 84, 74, Tr("ESTA VERSÃO", "THIS VERSION"))) {
+        const ImVec2 o = RowBegin();
+        bool hov = false;
+        Label(o, Tr("Modificações por BINO QAP", "Changes by BINO QAP"), false, false, hov);
+        RowEnd(o);
+    }
+    EndCard();
+}
+
 void PageWipers(Plugin& p, Edits& e, const Live& L) {
     Config& c = p.MutableConfig();
     const RuntimeStats& s = p.Stats();
@@ -1894,26 +1815,6 @@ void PageWipers(Plugin& p, Edits& e, const Live& L) {
             wear.pill = Num(s.cabinWearGame, 2);
         }
         FloatRow(e, c, &C::bladeWear, wear);
-    }
-    EndCard();
-
-    if (BeginCard("##card.wipers.dirt", 0, 180, 332, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
-        BoolRow(e, c, &C::dirtEnabled);
-        if (c.dirtEnabled) {
-            FloatRow(e, c, &C::dirtAmount);
-            EnumRow(e, c, FindEnum("Dirt", "Strength"));
-            BoolRow(e, c, &C::dirtInsects);
-            BoolRow(e, c, &C::dirtRoad);
-            EnumRow(e, c, FindEnum("Dirt", "Nozzle"), kOriginColors, nullptr);
-            HotkeyRow(p, Plugin::HotkeyTarget::Washer);
-            BoolRow(e, c, &C::washerWipes);
-            if (Button2(Tr("Sujar agora", "Dirty it now"), 140)) p.SoilGlass();
-        }
-    }
-    EndCard();
-
-    if (BeginCard("##card.wipers.crack", kCol2, 262, 74, Tr("TRINCA", "CRACK"))) {
-        EnumRow(e, c, FindEnum("Dirt", "Crack"));
     }
     EndCard();
 
@@ -3052,6 +2953,7 @@ constexpr Page kPages[] = {
     {"schedule", "AGENDA", "SCHEDULE", PageSchedule},
     {"system", "SISTEMA", "SYSTEM", PageSystem},
     {"diagnostics", "DIAGNÓSTICO", "DIAGNOSTICS", PageDiagnostics},
+    {"dirt", "VIDRO SUJO", "DIRTY GLASS", PageDirt},
 };
 static_assert(std::size(kPages) == kPageTabs);
 constexpr int kPageCount = kPageTabs + 1; // + the collapsed mode ("compact")

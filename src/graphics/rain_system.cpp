@@ -400,6 +400,9 @@ struct RainSystem::Impl {
     ComPtr<ID3D11BlendState> blendDirt;
     sim::GlassDirt dirt;
     sim::GlassCrack crack;
+    Vec2 washMid[4];               // each blade's middle at the frame before (the composite's washWay)
+    float washSide[4] = {};        // the side each blade is moving to
+    std::uint64_t washMidFrame = 0;
     bool washAsked = false;
     bool dirtShows = false;    // dust or the washer's water to draw: the composite runs on dry glass too
     double rainWipeS = 0.0;    // s of wiping in real rain since the glass was last counted washed
@@ -18802,6 +18805,44 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
                 k.dirt1 = float4(dusty ? static_cast<float>(dirt.EarlierTime()) : -1.0f, cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f,
                                  strength, bugs ? static_cast<float>(dirt.Bugs()) : 0.0f);
                 k.dirt2 = float4(static_cast<float>(dirt.WashedBugs()), static_cast<float>(crack.Seed()), static_cast<float>(dirt.EarlierBugs()), 0.0f);
+                // the washer's blades: the game's own where they are read, else the model's arms
+                if (dirt.WashTime() >= 0.0 && time - dirt.WashTime() < 9.0) {
+                    Vec2 e0[4], e1[4];
+                    int count = 0;
+                    if (engineBladesNow.valid && gamePaneKnown) {
+                        const sim::PaneToGlass map = sim::MapPaneToGlass(gamePaneOrigin, gamePaneX, gamePaneY, plane);
+                        const sim::PaneToGlass map2 = gamePane2Known ? sim::MapPaneToGlass(gamePane2Origin, gamePane2X, gamePane2Y, plane) : map;
+                        for (; count < engineBladesNow.count && count < 4; ++count) {
+                            const sim::PaneToGlass& pm = engineBladesNow.paneOf[count] == 1 ? map2 : map;
+                            e0[count] = pm.Apply(engineBladesNow.p0[count]);
+                            e1[count] = pm.Apply(engineBladesNow.p1[count]);
+                        }
+                    } else if (wiperDrive != WiperDrive::None) {
+                        const auto& arms = wipers.Arms();
+                        for (; count < static_cast<int>(arms.size()) && count < 4; ++count) {
+                            const sim::WiperArm& a = arms[count];
+                            const double angle = wiperDrive == WiperDrive::Tracked ? wiperTrackedAngle[count] : wipers.Angle(static_cast<size_t>(count));
+                            const Vec2 way{std::cos(angle), std::sin(angle)};
+                            e0[count] = {a.pivot.x + way.x * a.inner, a.pivot.y + way.y * a.inner};
+                            e1[count] = {a.pivot.x + way.x * a.length, a.pivot.y + way.y * a.length};
+                        }
+                    }
+                    const bool newFrame = frame != washMidFrame;
+                    for (int b = 0; b < count; ++b) {
+                        const Vec2 mid{0.5 * (e0[b].x + e1[b].x), 0.5 * (e0[b].y + e1[b].y)};
+                        if (newFrame) {
+                            const double side = -(e1[b].y - e0[b].y) * (mid.x - washMid[b].x) + (e1[b].x - e0[b].x) * (mid.y - washMid[b].y);
+                            const double moved = std::hypot(mid.x - washMid[b].x, mid.y - washMid[b].y);
+                            // (standing, or a jump: no spray)
+                            washSide[b] = moved > 0.0008 && moved < 0.3 ? (side > 0.0 ? 1.0f : -1.0f) : 0.0f;
+                            washMid[b] = mid;
+                        }
+                        k.washBlade[b] = float4(static_cast<float>(e0[b].x), static_cast<float>(e0[b].y), static_cast<float>(e1[b].x), static_cast<float>(e1[b].y));
+                    }
+                    washMidFrame = frame;
+                    k.washWay = float4(washSide[0], washSide[1], washSide[2], washSide[3]);
+                    k.dirt2.w = static_cast<float>(count);
+                }
                 dirtK = k;
             }
             Composite(pane, k, vDepthValid, rect);

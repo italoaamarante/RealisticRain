@@ -454,6 +454,11 @@ struct CompositeConstants {
     float4 dirt0;
     float4 dirt1; // z: the dust's strength (opacity multiplier), w: the insects (0..1)
     float4 dirt2; // x: insects at the last press, y: the crack (0: none, else its shape), z: insects at the press before
+    // The washer's blades in this picture, for its spray and the water pushed along: each blade's two ends (glass space, xy and zw),
+    // washWay: for each the side it is moving to (+1: left of the line from the first end to the second, -1: right, 0: standing);
+    // dirt2.w: how many.
+    float4 washBlade[4];
+    float4 washWay;
 };
 
 // ---- wiper tracker constants (b0 of shaders/wiper.hlsl)

@@ -207,6 +207,14 @@ std::string JoinList(const std::vector<std::string>& items, std::size_t max = 40
 
 } // namespace
 
+namespace {
+// BINO QAP's build: the rain is always the game's own, the water always the newest look - whatever an older cfg says.
+void UseGameRainAndNewWater(Config& c) {
+    c.rainSource = RainSource::Game;
+    c.waterLook = WaterLook::Reference;
+}
+} // namespace
+
 Plugin& Plugin::Instance() {
     // Never destroyed: when the game exits without scs_telemetry_shutdown, destroying it would meet threads still running
     // (std::terminate) and hooks still pointing into it.
@@ -284,6 +292,7 @@ bool Plugin::Init(std::uint32_t apiVersion, const scs_telemetry_init_params_v100
 
     // ---- configuration (generated on first run)
     const ConfigLoadResult loaded = LoadConfig(cfgPath_, config_);
+    UseGameRainAndNewWater(config_);
     std::error_code existsEc;
     if (!loaded.fileExisted && std::filesystem::exists(cfgPath_, existsEc)) {
         // There, but it cannot be read (held by another program, no permission): the player's file is not written over.
@@ -1296,6 +1305,7 @@ void Plugin::ReloadConfig() {
         return;
     }
     for (const auto& w : r.warnings) LogWarn("Config: {}", w);
+    UseGameRainAndNewWater(fresh);
     config_ = fresh;
     std::error_code ec;
     cfgWriteTime_ = std::filesystem::last_write_time(cfgPath_, ec);

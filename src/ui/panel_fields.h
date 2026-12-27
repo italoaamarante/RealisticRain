@@ -12,7 +12,7 @@ namespace rr::ui {
 
 // Panel pages, in tab order (also the PanelPageId order).
 // (kPageSchedule, the rain schedule, since 2026-11-16: after CLIMA so the DefaultTabs pages before kPageClimate keep their numbers)
-enum PanelPageIndex : int { kPageRain = 0, kPageGraphics, kPageWater, kPageWind, kPageWipers, kPageGlass, kPageClimate, kPageSchedule, kPageSystem, kPageDiagnostics, kPageTabs };
+enum PanelPageIndex : int { kPageRain = 0, kPageGraphics, kPageWater, kPageWind, kPageWipers, kPageGlass, kPageClimate, kPageSchedule, kPageSystem, kPageDiagnostics, kPageDirt, kPageTabs };
 
 // kPageGraphics was the LOOK page ("look", APARÊNCIA) until 2026-11-16 and keeps its slot and its cfg id ([General] DefaultTabs
 // "look"); it now gathers every graphics setting: its sub-tabs below.

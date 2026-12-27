@@ -133,7 +133,7 @@ constexpr FloatField kFloats[] = {
      "Volume do som do ar saindo das saídas de ventilação. O padrão é bem discreto, abaixo do som do motor. Em 0, silencioso.",
      false, kPageClimate},
     {"Dirt", "Amount", &C::dirtAmount, 0.25f, 3.0f, 0.05f, "%.2f", "×", "Quanto suja", nullptr,
-     "Com que rapidez a poeira se acumula no para-brisa enquanto você roda. Em 1, começa a aparecer depois de uns 20 km.", false, kPageWipers},
+     "Com que rapidez a poeira se acumula no para-brisa enquanto você roda. Em 1, começa a aparecer depois de uns 20 km.", false, kPageDirt},
 };
 
 constexpr BoolField kBools[] = {
@@ -190,10 +190,10 @@ constexpr BoolField kBools[] = {
      "Começa cada sessão com o ar-condicionado ligado. O jogo não tem ar-condicionado próprio: este é um controle do mod.", kPageClimate},
     {"Climate", "FogHint", &C::fogHint, "Aviso do embaçado",
      "Na primeira vez que o vidro embaça em cada sessão, mostra na tela por alguns segundos o atalho do ar-condicionado.", kPageClimate},
-    {"Dirt", "Enabled", &C::dirtEnabled, "Vidro sujo", "Poeira da estrada no para-brisa, limpa com o borrifador e o limpador.", kPageWipers},
-    {"Dirt", "Insects", &C::dirtInsects, "Insetos", "Insetos grudam no vidro em velocidade; saem com o borrifador e o limpador.", kPageWipers},
-    {"Dirt", "DirtRoad", &C::dirtRoad, "Poeira na estrada de chão", "Na terra e no cascalho o vidro suja bem mais rápido.", kPageWipers},
-    {"Dirt", "AutoWipe", &C::washerWipes, "Limpador junto", "O borrifador liga o limpador por algumas passadas e desliga. Usa a tecla do limpador do jogo (P).", kPageWipers},
+    {"Dirt", "Enabled", &C::dirtEnabled, "Vidro sujo", "Poeira da estrada no para-brisa, limpa com o borrifador e o limpador.", kPageDirt},
+    {"Dirt", "Insects", &C::dirtInsects, "Insetos", "Insetos grudam no vidro em velocidade; saem com o borrifador e o limpador.", kPageDirt},
+    {"Dirt", "DirtRoad", &C::dirtRoad, "Poeira na estrada de chão", "Na terra e no cascalho o vidro suja bem mais rápido.", kPageDirt},
+    {"Dirt", "AutoWipe", &C::washerWipes, "Limpador junto", "O borrifador liga o limpador por algumas passadas e desliga. Usa a tecla do limpador do jogo (P).", kPageDirt},
 };
 
 template <class E> int GetEnum(const Config& c, E Config::*m) { return static_cast<int>(c.*m); }
@@ -269,13 +269,13 @@ const EnumField kEnums[] = {
      "Exibe uma camada interna da simulação no lugar da imagem normal.", kPageDiagnostics},
     {"Dirt", "Strength", [](const Config& c) { return GetEnum(c, &C::dirtStrength); },
      [](Config& c, int v) { c.dirtStrength = static_cast<DirtStrength>(v); }, 3, kStrengthValues, kStrengthLabels, "Força da sujeira",
-     "Quanto a poeira aparece no vidro.", kPageWipers},
+     "Quanto a poeira aparece no vidro.", kPageDirt},
     {"Dirt", "Crack", [](const Config& c) { return GetEnum(c, &C::crackMode); },
      [](Config& c, int v) { c.crackMode = static_cast<CrackMode>(v); }, 3, kCrackValues, kCrackLabels, "Vidro trincado",
-     "Automático: trinca numa batida e só some no conserto. Se usar o TM True Realism, deixe em Não.", kPageWipers},
+     "Automático: trinca numa batida e só some no conserto. Se usar o TM True Realism, deixe em Não.", kPageDirt},
     {"Dirt", "Nozzle", [](const Config& c) { return GetEnum(c, &C::washerNozzle); },
      [](Config& c, int v) { c.washerNozzle = static_cast<WasherNozzle>(v); }, 2, kNozzleValues, kNozzleLabels, "Saída da água",
-     "De onde sai a água do borrifador: da base do para-brisa ou das palhetas.", kPageWipers},
+     "De onde sai a água do borrifador: da base do para-brisa ou das palhetas.", kPageDirt},
 };
 
 constexpr OtherField kOthers[] = {
@@ -286,7 +286,7 @@ constexpr OtherField kOthers[] = {
     {"Rain", "RandomSeed", kPageWater},
     {"Debug", "DebugSeed", kPageDiagnostics},
     {"Climate", "AcHotkey", kPageClimate},
-    {"Dirt", "WasherHotkey", kPageWipers},
+    {"Dirt", "WasherHotkey", kPageDirt},
 };
 
 // English, index for index with the tables above (EnglishTextsMatch checks the keys).

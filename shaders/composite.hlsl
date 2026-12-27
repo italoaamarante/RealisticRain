@@ -4552,8 +4552,8 @@ float4 PSDirt(VSOut i) : SV_Target {
         }
     }
 
-    // The washer: a wide fan of fine spray that wets the glass. The water runs and holds drops until a blade takes it off (or
-    // it dries); while the jet still squirts, it wets again behind the blade.
+    // The washer (from the glass's foot or from the blades): a fine spray that wets the glass, water the blades push along and
+    // water running down the glass's sides. A blade takes the water off; while the spray still squirts, it wets again behind it.
     if (washAt >= 0.0f && now - washAt < 9.0f) {
         const float t = now - washAt;
         const bool fromBlades = K.dirt1.y > 0.5f;
@@ -4563,7 +4563,45 @@ float4 PSDirt(VSOut i) : SV_Target {
         const float landed = washAt + max(g.y, 0.0f) / speed;
         const bool spraying = t < 1.25f + max(g.y, 0.0f) / speed;
 
-        // where the jet reaches, and what of it is on the glass now
+        // the blades: the spray they squirt ahead, and the water they push
+        float spray = 0.0f;
+        float grain = 0.0f;
+        float push = 0.0f;
+        const uint blades = (uint)(K.dirt2.w + 0.5f);
+        [loop] for (uint b = 0u; b < blades && b < 4u; ++b) {
+            const float2 p0 = K.washBlade[b].xy;
+            const float2 axis = K.washBlade[b].zw - p0;
+            const float len = length(axis);
+            const float way = K.washWay[b];
+            if (len < 0.05f || way == 0.0f) continue;
+            const float2 dir = axis / len;
+            const float2 ahead = float2(-dir.y, dir.x) * way;
+            const float r = dot(g - p0, dir);
+            const float side = dot(g - p0, ahead);
+            if (side < -0.01f || side > 0.32f || r < -0.20f || r > len + 0.20f) continue;
+            if (t < 3.6f) {
+                const float lumps = DirtNoise(float2(r * 45.0f, (float)b * 7.0f + t * 3.0f));
+                const float ridge = saturate(1.0f - abs(side - 0.016f) / (0.006f + 0.014f * lumps)) * saturate(r / 0.03f) * saturate((len - r) / 0.03f);
+                push = max(push, ridge * saturate((3.6f - t) / 0.8f));
+            }
+            if (fromBlades && t < 2.4f && side > 0.0f) {
+                [loop] for (uint n = 0u; n < 4u; ++n) {
+                    const float at = len * (0.15f + 0.245f * (float)n);
+                    const float half_ = 0.012f + 0.60f * side;
+                    const float u = (r - at) / half_;
+                    const float edge = saturate(1.0f - u * u) * saturate(side / 0.02f) * saturate(1.0f - side / 0.30f);
+                    if (edge <= 0.0f) continue;
+                    const float2 flow = float2(u * 6.0f + 3.0f * (float)n + 11.0f * (float)b, (side - speed * t) * 22.0f);
+                    spray = max(spray, edge * (0.45f + 1.7f * DirtNoise(flow) * DirtNoise(flow * 2.7f)));
+                    const float2 q = float2(u * 14.0f, (side - 0.5f * speed * t) * 90.0f);
+                    const int2 c = int2(floor(q));
+                    if (DirtHash(c, 53u + n) < 0.30f) grain = max(grain, edge * saturate(1.0f - 2.2f * length(frac(q) - 0.5f)));
+                }
+            }
+        }
+        if (fromBlades) spray *= saturate((2.4f - t) / 0.3f);
+
+        // where the jet from the foot reaches, and what of it is on the glass now
         float cover = 0.0f;
         [loop] for (uint n = 0u; n < 2u; ++n) {
             const float nx = (n == 0u ? -0.22f : 0.22f) * K.glass.x;
@@ -4572,18 +4610,20 @@ float4 PSDirt(VSOut i) : SV_Target {
         }
         float wet = 0.0f;
         if (fromBlades) {
-            if (wiped >= washAt && wiped < washAt + 2.2f) wet = saturate(1.0f - since / 1.1f) * saturate(since / 0.05f);
+            if (wiped >= washAt && wiped < washAt + 2.6f) wet = saturate(1.0f - since / 1.6f) * saturate(since / 0.05f);
+            wet = max(wet, saturate(spray * 1.6f));
         } else {
             float holds = 1.0f;
-            if (wiped > landed + 0.05f) holds = spraying ? saturate((since - 0.12f) / 0.3f) : 0.0f;
+            if (wiped > landed + 0.05f) holds = spraying ? saturate((since - 0.12f) / 0.3f) : saturate(1.0f - since / 0.9f) * saturate(since / 0.05f) * 0.7f;
             wet = saturate(cover * (0.55f + 0.9f * DirtNoise(g * 9.0f))) * saturate((now - landed) / 0.25f) * holds *
                   saturate(1.0f - (now - landed - 5.0f) / 2.0f);
         }
+        wet = max(wet, push);
         if (wet > 0.01f) {
             const float e = 0.004f;
             const float h0 = WashHeight(g, t);
             const float2 slope = float2(WashHeight(g + float2(e, 0.0f), t) - h0, WashHeight(g + float2(0.0f, e), t) - h0) / e;
-            const float2 bent = i.uv + float2(slope.x, -slope.y) * 0.0006f * wet;
+            const float2 bent = i.uv + float2(slope.x, -slope.y) * (0.0006f * wet + 0.0006f * push);
             const float3 through = g_scene.SampleLevel(g_linear, bent, 1.2f).rgb;
             DirtOver(colour, alpha, through + light * 0.12f, saturate(wet * 0.9f));
             DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.0f + 0.25f), 0.5f * wet * saturate((slope.y * 0.10f - slope.x * 0.05f - 0.35f) * 1.5f));
@@ -4591,33 +4631,68 @@ float4 PSDirt(VSOut i) : SV_Target {
         }
 
         // drops held on the wet glass: small ones stay, the larger creep down
-        if (!fromBlades && cover > 0.0f) {
+        const float holding = fromBlades ? wet : cover;
+        if (holding > 0.05f) {
             [loop] for (uint layer = 0u; layer < 2u; ++layer) {
                 const float cell = layer == 0u ? 0.022f : 0.048f;
                 const float slide = layer == 0u ? 0.0f : 0.03f * max(t - 0.7f, 0.0f);
                 const float2 q = float2(g.x, g.y + slide) / cell;
                 const int2 c = int2(floor(q));
-                if (DirtHash(c, 101u + layer) >= (layer == 0u ? 0.55f : 0.30f) * cover) continue;
+                if (DirtHash(c, 101u + layer) >= (layer == 0u ? 0.55f : 0.30f) * saturate(holding)) continue;
                 const float2 at = (float2(c) + 0.3f + 0.4f * float2(DirtHash(c, 103u + layer), DirtHash(c, 107u + layer))) * cell;
                 const float born = washAt + max(at.y - slide, 0.0f) / speed + 0.4f * DirtHash(c, 109u + layer);
                 const float life = saturate((now - born) / 0.15f) * saturate(born + 5.0f - now);
-                if (life <= 0.0f || wiped > born) continue;
+                if (life <= 0.0f || (!fromBlades && wiped > born)) continue;
                 const float r = (layer == 0u ? 0.0022f : 0.0042f) * (0.55f + 0.9f * DirtHash(c, 113u + layer));
                 const float seen = max(r, 1.2f * px);
                 const float2 d = (float2(g.x, g.y + slide) - at) / seen;
-                const float len = length(d);
-                const float body = saturate((1.0f - len) * seen / px + 0.5f);
+                const float dist = length(d);
+                const float body = saturate((1.0f - dist) * seen / px + 0.5f);
                 if (body <= 0.0f) continue;
                 const float2 lensUv = i.uv + float2(-d.x, d.y) * (seen / px) * 4.0f * K.screen.zw;
                 const float3 lens = g_scene.SampleLevel(g_linear, lensUv, 0.0f).rgb;
-                DirtOver(colour, alpha, lens * (1.05f - 0.55f * saturate((len - 0.55f) / 0.45f)) + light * 0.10f, 0.95f * body * life);
+                DirtOver(colour, alpha, lens * (1.05f - 0.55f * saturate((dist - 0.55f) / 0.45f)) + light * 0.10f, 0.95f * body * life);
                 DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.5f + 0.45f), body * life * saturate(1.0f - length(d - float2(-0.3f, 0.4f)) / 0.42f));
             }
         }
 
-        // the spray in flight
+        // water running down the glass's sides: a wavy thread behind a heavy drop
+        const float sides = saturate((abs(g.x) / max(K.glass.x, 0.1f) - 0.27f) / 0.08f);
+        if (sides > 0.0f && t < 7.0f) {
+            const float cell = 0.055f;
+            const int column = (int)floor(g.x / cell);
+            [loop] for (uint n = 0u; n < 2u; ++n) {
+                const int2 c = int2(column, (int)n);
+                if (DirtHash(c, 131u) > 0.75f) continue;
+                const float start = washAt + 0.3f + 3.0f * DirtHash(c, 133u);
+                const float fall = 0.10f + 0.22f * DirtHash(c, 137u);
+                const float from = K.glass.y * (0.35f + 0.60f * DirtHash(c, 139u));
+                const float age = now - start;
+                if (age <= 0.0f || age > 2.6f) continue;
+                const float head = from - fall * age;
+                if (g.y < head - 0.02f || g.y > min(from, head + 0.20f)) continue;
+                const float x = ((float)column + 0.3f + 0.4f * DirtHash(c, 141u)) * cell + 0.006f * sin(g.y * 55.0f + 6.0f * DirtHash(c, 143u)) +
+                                0.003f * sin(g.y * 160.0f);
+                const float passed = start + (from - g.y) / fall; // when the drop went by here
+                if (wiped > passed) continue;
+                const float fade = saturate((2.6f - age) / 0.6f) * sides;
+                const float width = max(0.0022f + 0.0018f * DirtNoise(float2(g.y * 70.0f, (float)column)), 1.2f * px);
+                const float off = (g.x - x) / width;
+                const float trail = saturate(1.0f - abs(off)) * saturate(1.0f - (g.y - head) / 0.20f) * step(head, g.y);
+                const float2 drop = float2(g.x - x, (g.y - head) * 0.8f) / max(0.0058f, 2.0f * px);
+                const float body = saturate(1.6f * (1.0f - length(drop)));
+                const float water = max(trail, body) * fade;
+                if (water <= 0.0f) continue;
+                const float2 lensUv = i.uv + float2(-off, 0.6f * body) * (width / px) * 5.0f * K.screen.zw;
+                const float3 lens = g_scene.SampleLevel(g_linear, lensUv, 0.0f).rgb;
+                DirtOver(colour, alpha, lens * 1.04f + light * 0.12f, saturate(water * 0.95f));
+                DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.2f + 0.35f), water * saturate(-off * 1.4f - 0.35f) * 0.6f);
+                DirtOver(colour, alpha, float3(0.0f, 0.0f, 0.0f), 0.25f * water * saturate(off * 1.6f - 0.6f));
+            }
+        }
+
+        // the spray in flight from the foot
         float jet = 0.0f;
-        float grain = 0.0f;
         if (!fromBlades && t < 2.2f) {
             const float front = min(speed * t, top);
             const float tail = speed * max(t - 1.25f, 0.0f);
@@ -4636,20 +4711,12 @@ float4 PSDirt(VSOut i) : SV_Target {
                 if (DirtHash(c, 53u + n) < 0.34f) grain = max(grain, edge * inAir * tipFade * saturate(1.0f - 2.2f * length(frac(q) - 0.5f)));
             }
         }
+        jet = max(jet * 0.85f, spray * 0.75f);
         if (jet > 0.0f) {
             const float3 through = g_scene.SampleLevel(g_linear, i.uv, 3.0f).rgb;
-            DirtOver(colour, alpha, through * 0.45f + light * 1.5f + 0.16f, saturate(jet * 0.85f));
+            DirtOver(colour, alpha, through * 0.45f + light * 1.5f + 0.16f, saturate(jet));
         }
         if (grain > 0.0f) DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.0f + 0.30f), saturate(grain * 0.85f));
-
-        // the water the blade pushes ahead of it
-        if (fw > 0u && t < 4.0f) {
-            const float own = SinceWipe(g, float2((float)fw, (float)fh));
-            if (own < 0.07f && now - own > washAt + 0.35f) {
-                const float3 through = g_scene.SampleLevel(g_linear, i.uv, 3.0f).rgb;
-                DirtOver(colour, alpha, through + light * 0.6f + 0.05f, 0.55f * (1.0f - own / 0.07f) * cover * saturate((4.0f - t) / 2.0f));
-            }
-        }
     }
 
     // The crack: over everything, and no blade takes it off.
