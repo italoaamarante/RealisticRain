@@ -999,8 +999,14 @@ bool Plugin::OnWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
                 wasDown = &hotkey2WasDown_;
                 name = "Second menu";
             }
+            if (target == HotkeyTarget::Washer) {
+                bound = &config_.washerHotkey;
+                wasDown = &washerHotkeyWasDown_;
+                name = "Washer";
+            }
             const char* clash = nullptr;
-            if (bound != &config_.acHotkey && hk == config_.acHotkey) clash = "air conditioning";
+            if (bound != &config_.washerHotkey && hk == config_.washerHotkey) clash = "washer";
+            else if (bound != &config_.acHotkey && hk == config_.acHotkey) clash = "air conditioning";
             else if (bound != &config_.menuHotkey && hk == config_.menuHotkey) clash = "menu";
             else if (bound != &config_.menuHotkey2 && hk == config_.menuHotkey2) clash = "second menu";
             if (clash) {
@@ -1019,7 +1025,8 @@ bool Plugin::OnWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
     if (msg == WM_SYSKEYDOWN || msg == WM_KEYDOWN) {
         const auto vk = static_cast<std::uint8_t>(wParam);
         const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
-        for (const Hotkey* hk : {&config_.menuHotkey, &config_.menuHotkey2, &config_.acHotkey}) {
+        for (const Hotkey* hk : {&config_.menuHotkey, &config_.menuHotkey2, &config_.acHotkey, &config_.washerHotkey}) {
+            if (hk == &config_.washerHotkey && !config_.dirtEnabled) continue;
             if (hk == &config_.acHotkey && !config_.interiorFog) continue; // no air conditioning: not our key
             if (vk == hk->vk && alt == hk->alt && msg == WM_SYSKEYDOWN) {
                 *result = 0;
@@ -1029,7 +1036,8 @@ bool Plugin::OnWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
     }
     // A tester changed the menu hotkey twice in one session and heard the beep each time the panel opened (2026-11-04).
     if (msg == WM_SYSCHAR && (IsAltCharOf(config_.menuHotkey, wParam) || IsAltCharOf(config_.menuHotkey2, wParam) ||
-                              (config_.interiorFog && IsAltCharOf(config_.acHotkey, wParam)))) {
+                              (config_.interiorFog && IsAltCharOf(config_.acHotkey, wParam)) ||
+                              (config_.dirtEnabled && IsAltCharOf(config_.washerHotkey, wParam)))) {
         *result = 0;
         return true;
     }
@@ -1067,7 +1075,7 @@ void Plugin::PollHotkey() {
     // The keyboard is the plugin's only while a hotkey is being changed (else the game's, the panel open or not: input_hooks.h).
     hooks::SetGameKeyboardBlocked(capture_ != HotkeyTarget::None);
     if (capture_ != HotkeyTarget::None || GetForegroundWindow() != hwnd_) {
-        if (capture_ == HotkeyTarget::None) hotkeyWasDown_ = hotkey2WasDown_ = acHotkeyWasDown_ = false;
+        if (capture_ == HotkeyTarget::None) hotkeyWasDown_ = hotkey2WasDown_ = acHotkeyWasDown_ = washerHotkeyWasDown_ = false;
         return;
     }
     // The panel's two hotkeys (MenuHotkey, and MenuHotkey2: CTRL+SHIFT+R by default), each with its own edge; the panel toggles
@@ -1075,6 +1083,14 @@ void Plugin::PollHotkey() {
     const bool menuPressed = HotkeyPressed(config_.menuHotkey, hotkeyWasDown_);
     const bool menu2Pressed = !(config_.menuHotkey2 == config_.menuHotkey) && HotkeyPressed(config_.menuHotkey2, hotkey2WasDown_);
     if (menuPressed || menu2Pressed) overlay_.Toggle();
+    // The washer's key is the plugin's only while the dirty glass is on.
+    if (!config_.dirtEnabled || config_.washerHotkey == config_.menuHotkey || config_.washerHotkey == config_.menuHotkey2 ||
+        (config_.interiorFog && config_.washerHotkey == config_.acHotkey)) {
+        washerHotkeyWasDown_ = false;
+    } else if (HotkeyPressed(config_.washerHotkey, washerHotkeyWasDown_) && rain_) {
+        rain_->Wash();
+        LogInfo("Washer ({})", FormatHotkey(config_.washerHotkey));
+    }
     // Without the interior fog (Climate InteriorFog, off by default) there is no air conditioning: its key is the game's alone.
     if (!config_.interiorFog) {
         acHotkeyWasDown_ = false;

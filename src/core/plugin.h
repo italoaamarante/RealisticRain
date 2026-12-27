@@ -70,7 +70,7 @@ public:
     bool SaveConfig(); // false: not written (stats lastError says why)
     void ReloadConfig();
     // The next key combination pressed becomes the chosen hotkey (Esc cancels); never one the other hotkey already uses.
-    enum class HotkeyTarget { None, Menu, AirConditioning, MenuSecondary };
+    enum class HotkeyTarget { None, Menu, AirConditioning, MenuSecondary, Washer };
     void BeginHotkeyCapture(HotkeyTarget target = HotkeyTarget::Menu) { capture_ = target; }
     bool CapturingHotkey() const { return capture_ != HotkeyTarget::None; }
     HotkeyTarget CapturingTarget() const { return capture_; }
@@ -420,7 +420,7 @@ private:
     bool temporalUpscaler_ = false;     // a temporal upscaler's library is loaded in the game (DLSS, XeSS, FSR): UpdateHudPath
     std::uint64_t upscalerCheckAt_ = 0; // GetTickCount64 of the next look for one
     LARGE_INTEGER qpcFreq_{}, lastPresent_{};
-    bool hotkeyWasDown_ = false, hotkey2WasDown_ = false, acHotkeyWasDown_ = false;
+    bool hotkeyWasDown_ = false, hotkey2WasDown_ = false, acHotkeyWasDown_ = false, washerHotkeyWasDown_ = false;
     HotkeyTarget capture_ = HotkeyTarget::None;
     bool acOn_ = false; // the switch while there is no rain system to hold it
     bool fogHintDone_ = false;  // shown, or not needed: the player switched the air conditioning this session

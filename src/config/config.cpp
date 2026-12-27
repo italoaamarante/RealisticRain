@@ -255,6 +255,12 @@ const std::vector<Field>& Schema() {
         f.push_back(BoolField("Glass", "BlankGameDrops",
                               "The game's own raindrop shader swapped for one that draws nothing, so no other plugin can draw the game's drops again (TM True Realism); takes effect at the next game start",
                               &C::blankGameDrops));
+        // Dirt
+        f.push_back(BoolField("Dirt", "Enabled", "Road dust settles on the windshield as you drive; the washer and the wipers take it off", &C::dirtEnabled));
+        f.push_back(FloatField("Dirt", "Amount", "How fast the dust settles (1: faint after about 20 km, full after 80 km)", &C::dirtAmount, 0.25f, 3.0f));
+        f.push_back(EnumField("Dirt", "Nozzle", "Where the washer's water comes from: the foot of the windshield or the wiper blades", &C::washerNozzle,
+                              {WasherNozzle::Base, WasherNozzle::Blades}));
+        f.push_back(HotkeyField("Dirt", "WasherHotkey", "Squirts the windshield washer (e.g. ALT+J, F9)", &C::washerHotkey));
         // Climate
         f.push_back(BoolField("Climate", "InteriorFog", "The inside of the glass fogs up in rain until the air conditioning (the plugin's own, ALT+C) clears it; off: no fog and no air conditioning", &C::interiorFog));
         f.push_back(FloatField("Climate", "FogStrength", "How thick the fog on the inside of the glass gets", &C::fogStrength, 0.0f, 2.0f));
@@ -339,6 +345,8 @@ const char* ToString(InjectionPoint p) {
     }
     return "Auto";
 }
+const char* ToString(WasherNozzle n) { return n == WasherNozzle::Blades ? "Blades" : "Base"; }
+
 const char* ToString(GameDrops d) {
     switch (d) {
     case GameDrops::Keep: return "Keep";

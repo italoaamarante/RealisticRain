@@ -1,4 +1,4 @@
-// entries: vs:VSFullscreen=fullscreen_vs vs:VSPaneBox=pane_box_vs ps:PSComposite=composite_ps ps:PSCleanMask=clean_mask_ps ps:PSCleanPush=clean_push_ps ps:PSFogRest=fog_rest_ps ps:PSLights=lights_ps ps:PSLightsDown=lights_down_ps ps:PSLowResolve=low_resolve_ps
+// entries: vs:VSFullscreen=fullscreen_vs vs:VSPaneBox=pane_box_vs ps:PSComposite=composite_ps ps:PSCleanMask=clean_mask_ps ps:PSCleanPush=clean_push_ps ps:PSFogRest=fog_rest_ps ps:PSLights=lights_ps ps:PSLightsDown=lights_down_ps ps:PSLowResolve=low_resolve_ps ps:PSDirt=dirt_ps
 // Draws the water on the glass over the game image:
 //  pixel -> windshield point (homography) -> is the visible surface behind the glass? (depth) -> the light reaching the
 //  eye is integrated over a small disc of the glass (pixel footprint + defocus of eyes focused on the road) with a few
@@ -4386,4 +4386,122 @@ float4 PSLightsDown(VSOut i) : SV_Target {
     const float3 n = LightsAboveTap(uv + ts * float2(1.0f, 1.0f));
     const float3 sum = e * 0.125f + (a + c + g + k) * 0.03125f + (b + d + f + hh) * 0.0625f + (j + l + m + n) * 0.125f;
     return float4(sum, 1.0f);
+}
+
+// ------------------------------------------------------------------ road dust on the windshield and the washer
+// A pass of its own over the finished picture, blended by its alpha (src/simulation/glass_dirt.h; the plugin's [Dirt] settings).
+float DirtHash(int2 c, uint salt) { return rr_unorm(rr_hash3((uint)c.x, (uint)c.y, salt)); }
+
+float DirtNoise(float2 q) {
+    const float2 c = floor(q);
+    float2 f = q - c;
+    f = f * f * (3.0f - 2.0f * f);
+    const int2 i = int2(c);
+    return lerp(lerp(DirtHash(i, 11u), DirtHash(i + int2(1, 0), 11u), f.x), lerp(DirtHash(i + int2(0, 1), 11u), DirtHash(i + int2(1, 1), 11u), f.x), f.y);
+}
+
+void DirtOver(inout float3 colour, inout float alpha, float3 c, float a) {
+    colour = colour * (1.0f - a) + c * a;
+    alpha = alpha * (1.0f - a) + a;
+}
+
+float4 PSDirt(VSOut i) : SV_Target {
+    const float2 ndc = float2(i.uv.x * 2.0f - 1.0f, 1.0f - i.uv.y * 2.0f);
+    CameraCorrection();
+    ReadWindowNow();
+    const float2 duv = i.uv * K.depthRect.xy + K.depthRect.zw;
+    float2 g = float2(0.0f, 0.0f);
+    float z = 0.0f;
+    if (K.view.z > 0.5f && K.view.w > -0.5f) {
+        // the game's own glass: this pixel's glass, the windshield's
+        const float2 gi = g_glass.SampleLevel(g_point, duv, 0);
+        z = gi.y > 0.0f ? 1.0f / gi.y : 1e9f;
+        if (!(z < kMaxCabinGlass) || DitheredGlass(duv)) discard;
+        if (K.view.w > 0.5f) {
+            if (NearestPane(ndc, z, CoverGlass(duv, z), 1) != 0) discard;
+            if (BeyondWindshieldFrame(i.uv, ndc, z)) discard;
+        }
+        const float3 p = ToModel(float3(ndc.x * FovTan().x, ndc.y * FovTan().y, 1.0f) * z);
+        g = float2(dot(p, K.paneU[0].xyz) - K.paneU[0].w, dot(p, K.paneV[0].xyz) - K.paneV[0].w);
+    } else {
+        g = RayOnPane(ndc, z);
+        if (z <= 0.0f || abs(g.x) > 0.5f * K.glass.x || g.y < 0.0f || g.y > K.glass.y) discard;
+        if (K.depth.w > 0.5f && SceneViewDepth(g_depth.SampleLevel(g_point, duv, 0)) < z) discard;
+    }
+
+    // When a blade last wiped here.
+    uint fw, fh;
+    g_wipe.GetDimensions(fw, fh);
+    const float now = K.proj.w;
+    const float since = fw > 0u ? SinceWipe(g, float2((float)fw, (float)fh)) : 1e9f;
+    const float wiped = now - since;
+    float level = K.dirt0.x;
+    if (K.dirt0.z >= 0.0f && wiped > K.dirt0.z + 0.35f) level = K.dirt0.x - K.dirt0.y + 0.03f * K.dirt0.y;
+    else if (K.dirt1.x >= 0.0f && wiped > K.dirt1.x + 0.35f) level = K.dirt0.x - K.dirt0.w + 0.03f * K.dirt0.w;
+    level = saturate(level);
+
+    const float px = max(z * 2.0f * FovTan().y * K.screen.w, 1e-5f); // m of glass a pixel spans
+    const float3 around = g_clean.SampleLevel(g_linear, i.uv, 7.0f).rgb;
+    const float light = Luma(around) + 0.015f;
+    float3 colour = float3(0.0f, 0.0f, 0.0f);
+    float alpha = 0.0f;
+
+    // The dust: a faint uneven veil, thicker towards the glass's foot, and specks.
+    const float veil = 0.65f * DirtNoise(g * 7.0f) + 0.35f * DirtNoise(g * 29.0f);
+    const float foot = lerp(1.35f, 0.75f, saturate(g.y / max(K.glass.y, 0.1f)));
+    DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.05f + 0.13f * veil) * foot));
+    [loop] for (uint layer = 0u; layer < 2u; ++layer) {
+        const float cell = layer == 0u ? 0.011f : 0.027f;
+        const float2 q = g / cell;
+        const int2 c = int2(floor(q));
+        if (DirtHash(c, 23u + layer) < level * (layer == 0u ? 0.40f : 0.16f) * foot) {
+            const float2 at = (float2(c) + 0.25f + 0.5f * float2(DirtHash(c, 31u + layer), DirtHash(c, 37u + layer))) * cell;
+            const float r = (layer == 0u ? 0.0011f : 0.0026f) * (0.5f + DirtHash(c, 41u + layer));
+            const float seen = max(r, 0.75f * px);
+            const float cover = saturate((seen - length(g - at)) / px + 0.5f) * (r * r) / (seen * seen);
+            DirtOver(colour, alpha, float3(0.42f, 0.34f, 0.22f) * light, 0.50f * cover);
+        }
+    }
+
+    // The washer's water: drops that land with the squirt (from the glass's foot) or behind the blades, until a blade takes them.
+    const float washAt = K.dirt0.z;
+    if (washAt >= 0.0f && now - washAt < 9.0f) {
+        const float cell = 0.012f;
+        const int2 c = int2(floor(g / cell));
+        if (DirtHash(c, 53u) < 0.55f) {
+            const float2 at = (float2(c) + 0.25f + 0.5f * float2(DirtHash(c, 59u), DirtHash(c, 61u))) * cell;
+            float born = -1.0f;
+            float life = 4.0f;
+            if (K.dirt1.y > 0.5f) {
+                if (wiped >= washAt && wiped < washAt + 2.6f) born = wiped;
+                life = 1.1f;
+            } else {
+                // two jets from the foot, widening up the glass
+                [loop] for (uint n = 0u; n < 2u; ++n) {
+                    const float nx = (n == 0u ? -0.22f : 0.22f) * K.glass.x;
+                    if (abs(at.x - nx) < 0.04f + 0.30f * at.y && at.y < 0.72f * K.glass.y) born = washAt + at.y / 1.7f + 1.2f * DirtHash(c, 67u + n);
+                }
+                if (born >= 0.0f && wiped > born + 0.03f) born = -1.0f;
+            }
+            const float age = now - born;
+            if (born >= 0.0f && age >= 0.0f && age < life) {
+                const float r = 0.0016f + 0.0032f * DirtHash(c, 71u);
+                const float2 d = (g - at) / r;
+                const float cover = saturate((r - length(g - at)) / px + 0.5f);
+                if (cover > 0.0f) {
+                    const float fade = saturate(1.5f * (1.0f - age / life));
+                    const float3 through = g_scene.SampleLevel(g_linear, i.uv + float2(d.x, -d.y) * 0.010f, 0).rgb;
+                    const float glint = pow(saturate(dot(d, float2(-0.45f, 0.75f))), 3.0f);
+                    const float rim = saturate(dot(d, d));
+                    DirtOver(colour, alpha, through * (1.0f - 0.30f * rim) + glint * (light * 1.6f), cover * fade * 0.92f);
+                }
+            }
+        }
+    }
+
+    alpha *= saturate(K.glass.z);
+    if (alpha <= 0.002f) discard;
+    colour /= max(alpha / max(saturate(K.glass.z), 1e-3f), 1e-4f);
+    if (K.optics2.z > 0.5f) colour = LinearToSrgb(saturate(colour));
+    return float4(colour, alpha);
 }

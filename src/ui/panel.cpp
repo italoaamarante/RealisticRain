@@ -1893,6 +1893,16 @@ void PageWipers(Plugin& p, Edits& e, const Live& L) {
     }
     EndCard();
 
+    if (BeginCard("##card.wipers.dirt", 0, 262, 212, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
+        BoolRow(e, c, &C::dirtEnabled);
+        if (c.dirtEnabled) {
+            FloatRow(e, c, &C::dirtAmount);
+            EnumRow(e, c, FindEnum("Dirt", "Nozzle"), kOriginColors, nullptr);
+            HotkeyRow(p, Plugin::HotkeyTarget::Washer);
+        }
+    }
+    EndCard();
+
     if (BeginCard("##card.wipers.now", kCol2, 0, 252, Tr("AGORA", "NOW"), L.wipers.chip, nullptr, L.wipers.tip)) {
         WiperDiagram(c, s, 150);
         char v[224];
@@ -1986,11 +1996,16 @@ void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Men
     const Config& c = p.MutableConfig();
     const bool menu = which == Plugin::HotkeyTarget::Menu;
     const bool menu2 = which == Plugin::HotkeyTarget::MenuSecondary;
-    ImGui::PushID(menu ? "General.MenuHotkey" : menu2 ? "General.MenuHotkey2" : "Climate.AcHotkey");
+    const bool washer = which == Plugin::HotkeyTarget::Washer;
+    ImGui::PushID(menu ? "General.MenuHotkey" : menu2 ? "General.MenuHotkey2" : washer ? "Dirt.WasherHotkey" : "Climate.AcHotkey");
     const ImVec2 o = RowBegin();
     bool hov = false;
-    Label(o, menu ? Tr("Atalho do painel", "Panel hotkey") : menu2 ? Tr("Atalho secundário", "Second hotkey") : Tr("Atalho do ar", "Air hotkey"), false,
-          false, hov);
+    Label(o,
+          menu ? Tr("Atalho do painel", "Panel hotkey")
+          : menu2 ? Tr("Atalho secundário", "Second hotkey")
+          : washer ? Tr("Tecla do borrifador", "Washer hotkey")
+                   : Tr("Atalho do ar", "Air hotkey"),
+          false, false, hov);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     if (p.CapturingTarget() == which) {
         const ImVec2 a = o + Px(196, 4), b = o + Px(446, 28);
@@ -2000,7 +2015,8 @@ void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Men
         Txt(dl, a + ImVec2(Px(10), (Px(24) - FontPx(FontRole::UI, 14)) * 0.5f), FontRole::UI, 14, pal::kText,
             Tr("Pressione as teclas… (Esc cancela)", "Press the keys… (Esc cancels)"));
     } else {
-        const char* text = menu ? HotkeyText(c) : menu2 ? MenuHotkey2Text(c) : AcHotkeyText(c);
+        const std::string washerText = washer ? FormatHotkey(c.washerHotkey) : std::string();
+        const char* text = menu ? HotkeyText(c) : menu2 ? MenuHotkey2Text(c) : washer ? washerText.c_str() : AcHotkeyText(c);
         float x = o.x + Px(196);
         const char* k = text;
         while (*k) {
@@ -2035,6 +2051,11 @@ void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Men
                "Esc cancela.",
                "A second key or combination that also opens and closes this panel. Click Change and press the new combination; Esc cancels."),
             Tr("Padrão: Ctrl+Shift+R · [General] MenuHotkey2", "Default: Ctrl+Shift+R · [General] MenuHotkey2"));
+    else if (hov && washer)
+        Tip(Tr("Tecla do borrifador", "Washer hotkey"),
+            Tr("Borrifa água no para-brisa. Ligue o limpador do caminhão para ele limpar.",
+               "Squirts water on the windshield. Switch the truck's wipers on to wipe it."),
+            Tr("Padrão: Alt+J · [Dirt] WasherHotkey", "Default: Alt+J · [Dirt] WasherHotkey"));
     else if (hov)
         Tip(Tr("Atalho do ar-condicionado", "Air conditioning hotkey"),
             Tr("Tecla ou combinação que liga e desliga o ar-condicionado da cabine. Clique em Trocar e pressione a nova combinação; "

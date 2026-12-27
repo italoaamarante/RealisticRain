@@ -462,6 +462,8 @@ public:
     // The cabin's air conditioning - the plugin's own switch, the game has none to read. On, it dries the cabin's air and blows on
     // the glass from the vents: the condensation on the inside of the glass (sim::CabinFog) clears from them upward.
     void SetAirConditioning(bool on);
+    // The windshield washer's key (src/simulation/glass_dirt.h).
+    void Wash();
     bool AirConditioning() const;
     // How hard the blower runs now, 0..1 of its full speed (it spins up and down over a second or two, and runs at Climate
     // AcIntensity): the level of its sound.

@@ -96,6 +96,8 @@
 #include "shaders/lights_down_ps.h"
 #include "shaders/low_resolve_ps.h"
 #include "shaders/fog_rest_ps.h"
+#include "shaders/dirt_ps.h"
+#include "simulation/glass_dirt.h"
 #include "shaders/pane_box_vs.h"
 #include "shaders/window_top.h"
 #include "shaders/outside_glass_ps.h"
@@ -394,7 +396,13 @@ struct RainSystem::Impl {
     ComPtr<ID3D11ComputeShader> csWipeStrokes;
     ComPtr<ID3D11VertexShader> vsTrail, vsHeight, vsFullscreen;
     ComPtr<ID3D11VertexShader> vsPaneBox; // a pane's pass placed by the game's own camera (shaders/composite.hlsl VSPaneBox)
-    ComPtr<ID3D11PixelShader> psTrail, psHeight, psResolveHeight, psComposite, psSolid, psCleanMask, psCleanPush, psFogRest;
+    ComPtr<ID3D11PixelShader> psTrail, psHeight, psResolveHeight, psComposite, psSolid, psCleanMask, psCleanPush, psFogRest, psDirt;
+    ComPtr<ID3D11BlendState> blendDirt;
+    sim::GlassDirt dirt;
+    bool washAsked = false;
+    bool dirtShows = false;    // dust or the washer's water to draw: the composite runs on dry glass too
+    double rainWipeS = 0.0;    // s of wiping in real rain since the glass was last counted washed
+    void DirtPass(const hlsl::CompositeConstants& k);
     // The composite's variants (shaders/composite.hlsl CompositeBody): a pane no blade sweeps, and without the debug views.
     ComPtr<ID3D11PixelShader> psCompositeSide, psCompositePlay, psCompositeSidePlay;
     // The composite with the water's look rebuilt after the user's reference (shaders/composite_look.hlsl, composite_look_side.hlsl;
@@ -3181,6 +3189,7 @@ bool RainSystem::Impl::CreateShaders() {
     if (FAILED(dev->CreatePixelShader(low_resolve_ps, sizeof(low_resolve_ps), nullptr, &psLowResolve))) psLowResolve.Reset();
     // Without it the glass beside the panes' rectangles goes without condensation; everything else is as ever.
     if (FAILED(dev->CreatePixelShader(fog_rest_ps, sizeof(fog_rest_ps), nullptr, &psFogRest))) psFogRest.Reset();
+    if (FAILED(dev->CreatePixelShader(dirt_ps, sizeof(dirt_ps), nullptr, &psDirt))) psDirt.Reset();
     // Optional: without them the composite refracts the scene copy itself.
     if (FAILED(dev->CreatePixelShader(clean_mask_ps, sizeof(clean_mask_ps), nullptr, &psCleanMask)) ||
         FAILED(dev->CreatePixelShader(clean_push_ps, sizeof(clean_push_ps), nullptr, &psCleanPush))) {
@@ -3249,6 +3258,20 @@ bool RainSystem::Impl::CreateStates() {
     bool good = SUCCEEDED(dev->CreateSamplerState(&s, &linearClamp));
     s.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
     good = SUCCEEDED(dev->CreateSamplerState(&s, &pointClamp)) && good;
+
+    {
+        D3D11_BLEND_DESC a{};
+        auto& at = a.RenderTarget[0];
+        at.BlendEnable = TRUE;
+        at.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+        at.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        at.BlendOp = D3D11_BLEND_OP_ADD;
+        at.SrcBlendAlpha = D3D11_BLEND_ZERO;
+        at.DestBlendAlpha = D3D11_BLEND_ONE;
+        at.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        at.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+        good = SUCCEEDED(dev->CreateBlendState(&a, &blendDirt)) && good;
+    }
 
     D3D11_BLEND_DESC b{};
     auto& rt = b.RenderTarget[0];
@@ -13964,6 +13987,49 @@ void RainSystem::Impl::LowResolve(const hlsl::CompositeConstants& k) {
     gfx::UnbindAll(c);
 }
 
+// The road dust and the washer's water over the finished windshield (shaders/composite.hlsl PSDirt): one pass, blended.
+void RainSystem::Impl::DirtPass(const hlsl::CompositeConstants& k) {
+    ID3D11DeviceContext* c = ctx;
+    gfx::Upload(c, compositeCb.Get(), &k, sizeof(k));
+    c->IASetInputLayout(nullptr);
+    c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    c->RSSetState(rasterScissor.Get());
+    const D3D11_RECT whole = viewRect;
+    c->RSSetScissorRects(1, &whole);
+    c->OMSetDepthStencilState(noDepth.Get(), 0);
+    const float bf[4] = {0, 0, 0, 0};
+    c->OMSetBlendState(blendDirt.Get(), bf, 0xFFFFFFFF);
+    D3D11_VIEWPORT vp{static_cast<float>(viewRect.left), static_cast<float>(viewRect.top), static_cast<float>(sceneDesc.Width), static_cast<float>(sceneDesc.Height),
+                      0, 1};
+    c->RSSetViewports(1, &vp);
+    ID3D11RenderTargetView* rtv = bbRtv.Get();
+    gfx::BindTargets(c, 1, &rtv, nullptr);
+    c->VSSetShader(vsFullscreen.Get(), nullptr, 0);
+    c->PSSetShader(psDirt.Get(), nullptr, 0);
+    ID3D11Buffer* cb = compositeCb.Get();
+    c->PSSetConstantBuffers(0, 1, &cb);
+    ID3D11ShaderResourceView* t[6] = {sceneSrv.Get(), k.depth.w > 0.5f ? depthSrv.Get() : nullptr, nullptr, nullptr, k.view.z > 0.5f ? glassSrv.Get() : nullptr,
+                                      cleanReady ? cleanFillSrv.Get() : sceneSrv.Get()};
+    c->PSSetShaderResources(0, 6, t);
+    ID3D11ShaderResourceView* consts = k.gameView.y > 0.5f ? gameConstsSrv.Get() : nullptr;
+    c->PSSetShaderResources(9, 1, &consts);
+    ID3D11ShaderResourceView* wiped = k.wipe.w > 0.5f ? panes[0].wipeSrv[panes[0].wipeIndex].Get() : nullptr;
+    c->PSSetShaderResources(10, 1, &wiped);
+    ID3D11ShaderResourceView* paneDepthMap = !(k.paneDepth.x > 0.0f) ? nullptr
+                                             : k.paneDepth.w > 0.0f  ? learntBend.srv.Get()
+                                             : windshieldEnginePane >= 0 ? engineMaps.pane[windshieldEnginePane].depthSrv.Get()
+                                                                         : nullptr;
+    c->PSSetShaderResources(19, 1, &paneDepthMap);
+    ID3D11SamplerState* smp[2] = {linearClamp.Get(), pointClamp.Get()};
+    c->PSSetSamplers(0, 2, smp);
+    c->Draw(3, 0);
+    ID3D11ShaderResourceView* none = nullptr;
+    c->PSSetShaderResources(9, 1, &none);
+    c->PSSetShaderResources(10, 1, &none);
+    c->PSSetShaderResources(19, 1, &none);
+    gfx::UnbindAll(c);
+}
+
 // The condensation on the glass beside the panes' rectangles (shaders/composite.hlsl PSFogRest): one pass over the whole picture.
 void RainSystem::Impl::FogRest(const hlsl::CompositeConstants& k) {
     ID3D11DeviceContext* c = ctx;
@@ -14913,6 +14979,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
     if (t.configRevision != m.truckRevision) {
         m.truckRevision = t.configRevision;
         m.truckSince = m.time;
+        m.dirt.Clear(); // (another truck, another glass)
         {
             std::lock_guard lock(m.projMutex);
             m.dropCamera.Reset(m.frame); // (another vehicle: its own cabin camera - stage 3B)
@@ -15096,6 +15163,24 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
     if (ov.wiperMode) wm = static_cast<sim::WiperMode>(std::clamp(*ov.wiperMode, 0, 4));
     m.wipers.Update(simDt, wm);
     if (wm != sim::WiperMode::Off) m.wiperOnAt = m.time;
+    // Road dust and the washer (src/simulation/glass_dirt.h).
+    if (cfg.dirtEnabled) {
+        m.dirt.Step(simDt, t.speed, m.rainIntensity, cfg.dirtAmount);
+        if (m.washAsked && simDt > 0.0) {
+            m.dirt.Wash(m.time, m.wiperOnAt > m.dirt.WashTime());
+            m.rainWipeS = 0.0;
+        }
+        // Real rain under working wipers washes too.
+        if (m.rainIntensity > 0.25 && wm != sim::WiperMode::Off) {
+            m.rainWipeS += simDt;
+            if (m.rainWipeS > 8.0) {
+                m.rainWipeS = 0.0;
+                if (!m.dirt.Spraying(m.time)) m.dirt.Wash(m.time - 8.0, true);
+            }
+        }
+    }
+    m.washAsked = false;
+    m.dirtShows = cfg.dirtEnabled && (m.dirt.Level() > 0.03 || (m.dirt.WashTime() >= 0.0 && m.time - m.dirt.WashTime() < 9.0));
     // Which blades wipe the water: the game's own, followed on the windshield once its arms are measured; the model, with
     // the game's wiper mode, where the blades cannot be seen; none while the windshield is in view but its blades are not
     // measured yet (the first strokes) - no modelled blade may sweep where the real one is not. Should the game's blades
@@ -16617,7 +16702,9 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
             m.dryDecay += simDt * (1.0 - m.humidity) / 0.35 / 90.0 * evapScale; // the mist's decay rate (shaders/fields.hlsl, field0.y)
         }
         const bool dried = m.everWet ? m.time - m.lastWetAt > 90.0 && m.dryDecay > 4.6 : m.time > 3.0;
-        const bool idle = !wet && !starting && dried && m.time - m.truckSince > 20.0;
+        // (the blades' passes are recorded only while the simulation runs: it stays up while they may take dust off)
+        const bool washing = m.dirtShows && (m.time - m.wiperOnAt < 10.0 || (m.dirt.WashTime() >= 0.0 && m.time - m.dirt.WashTime() < 9.0));
+        const bool idle = !wet && !starting && !washing && dried && m.time - m.truckSince > 20.0;
         if (idle != m.dryIdle) {
             m.dryIdle = idle;
             if (idle)
@@ -16897,7 +16984,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
     // ---- fallback composite onto the back buffer when nothing was injected before the HUD during this frame
     // (never in VR: the back buffer is the window's mirror of the eyes, and the water goes into the eye textures - CompositeEye)
     if (m.compositedEpoch != m.frame && cfg.injectionPoint != InjectionPoint::BeforeUI && !m.pauseHides && !m.vr && // never over the pause menu
-        !(m.dryIdle && (m.frame & 7u) != 0u)) {                                                              // nor on dry glass at rest
+        !(m.dryIdle && !m.dirtShows && (m.frame & 7u) != 0u)) {                                                              // nor on dry glass at rest
         if (frame.sceneDepth && m.depthEpoch != m.frame) CaptureDepth(frame.sceneDepth);
         Impl::CpuSpan span(m.cpuMs[Impl::kCpuComposite]);
         m.composingAtPresent = true; // (this frame's picture: the blades of the Present before, Compose)
@@ -17630,7 +17717,7 @@ bool RainSystem::CompositeEye(int view, ID3D11Resource* eyeTexture, const game::
         m.SetWaterOutcome(m.hiddenReason);
         return false;
     }
-    if (m.dryIdle && (m.frame & 7u) != 0u) {
+    if (m.dryIdle && !m.dirtShows && (m.frame & 7u) != 0u) {
         m.SetWaterOutcome(Impl::kWaterDryIdle);
         return false;
     }
@@ -17972,7 +18059,7 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
         return false;
     }
     noDepthRun = 0;
-    if (dryIdle) {
+    if (dryIdle && !dirtShows) {
         // Dry glass at rest: the bookkeeping above ran (the glass is measured while it is dry); nothing is copied, nothing drawn.
         bbRtv.Reset();
         bbForRtv = nullptr;
@@ -17983,7 +18070,9 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
     // The water of one view: the main view's, then each side view's of a picture of several (its own picture swapped in, its
     // camera turned as the game turns it: ReadViewTurns). The readings that feed the glass and the wipers come from the main view
     // only (the door windows' samples, the windshield's contact, the camera correction, the depth probe).
+    std::optional<hlsl::CompositeConstants> dirtK; // the windshield's pass's constants, for the dust drawn over it
     auto drawView = [&](const sim::CameraModel& vcam, double vTanX, double vTanY, bool vGameGlass, bool vDepthValid, bool mainView) -> bool {
+        dirtK.reset();
         const D3D11_BOX viewBox{static_cast<UINT>(viewRect.left), static_cast<UINT>(viewRect.top), 0, static_cast<UINT>(viewRect.right),
                                 static_cast<UINT>(viewRect.bottom), 1};
         // (the composite's parts timed only while someone reads them: partTimings)
@@ -18698,6 +18787,12 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
                     k.debugWipers.x = static_cast<float>(std::min(fedNow.count, 4));
                 }
             }
+            if (i == 0 && dirtShows) {
+                k.dirt0 = float4(static_cast<float>(dirt.Level()), static_cast<float>(dirt.WashedLevel()), static_cast<float>(dirt.WashTime()),
+                                 static_cast<float>(dirt.EarlierLevel()));
+                k.dirt1 = float4(static_cast<float>(dirt.EarlierTime()), cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f, 0.0f, 0.0f);
+                dirtK = k;
+            }
             Composite(pane, k, vDepthValid, rect);
             drawn = true;
         }
@@ -18708,6 +18803,7 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
             if (drawn) LowResolve(k);
             lowActive = false;
         }
+        if (drawn && dirtK && psDirt && blendDirt) DirtPass(*dirtK);
         // The condensation on the glass beside the panes' rectangles, after their passes (PSFogRest): cabin glass of no pane. Off since
         // 2026-11-13: the condensation lies where the water does and nowhere else - its own boundaries beside the panes moved with the
         // view and lay on the rubber and the frame ("qual a dificuldade de fazer a condensação seguir o mesmo posicionamento que a chuva
@@ -19081,6 +19177,7 @@ bool RainSystem::DumpDrops(const std::filesystem::path& csv) {
 
 // ---- the cabin's air and the condensation inside its glass (src/simulation/cabin_fog.h)
 void RainSystem::SetAirConditioning(bool on) { impl_->acOn = on; }
+void RainSystem::Wash() { impl_->washAsked = true; }
 bool RainSystem::AirConditioning() const { return impl_->overrides.airConditioning.value_or(impl_->acOn); }
 float RainSystem::BlowerLevel() const { return static_cast<float>(impl_->cabinFog.Blower()); }
 void RainSystem::AssumeDry() {

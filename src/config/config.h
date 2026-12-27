@@ -44,6 +44,10 @@ const char* ToString(WiperSpeed s);
 const char* ToString(InjectionPoint p);
 const char* ToString(DebugView v);
 const char* ToString(GameDrops d);
+
+// Where the windshield washer's water comes from (shaders/composite.hlsl PSDirt).
+enum class WasherNozzle : int { Base = 0, Blades };
+const char* ToString(WasherNozzle n);
 const char* ToString(WaterLook l);
 
 struct Config {
@@ -139,6 +143,12 @@ struct Config {
     bool glassReplayTolerance = true; // the game's glass replayed with a depth test that lets a layer drawn on the glass itself (TM True Realism) through
     bool sideWindows = true;
     bool otherWindows = true; // roof glass and lower door windows, when the truck has them
+
+    // [Dirt] road dust on the windshield and the washer (src/simulation/glass_dirt.h)
+    bool dirtEnabled = true;
+    float dirtAmount = 1.0f;                      // how fast the dust settles (1: faint after about 20 km, full after 80 km)
+    WasherNozzle washerNozzle = WasherNozzle::Base;
+    Hotkey washerHotkey{'J', false, false, true}; // ALT+J: squirt the washer
 
     // [Climate] the cabin's air: condensation on the inside of the glass in rain, cleared by the air conditioning
     bool interiorFog = false;       // the glass fogs up on the inside in rain while the air conditioning is off

@@ -448,6 +448,11 @@ struct CompositeConstants {
     // to the target - and in w the inverse of the scene's view depth there (shaders/composite.hlsl PSComposite), y the scale on each
     // side, z unused, w unused. 0 everywhere else, and in PSLowResolve, which brings the change up to the output.
     float4 lowRes;
+    // The road dust on the windshield and the washer (src/simulation/glass_dirt.h; composite.hlsl PSDirt): dirt0: x the dust's
+    // level (0..1), y its level at the washer's last press, z that press's time (s, proj.w's clock; < 0: none), w the level at the
+    // press before; dirt1: x that press's time (< 0: none), y 1: the water comes from the blades, 0: from the glass's foot.
+    float4 dirt0;
+    float4 dirt1;
 };
 
 // ---- wiper tracker constants (b0 of shaders/wiper.hlsl)

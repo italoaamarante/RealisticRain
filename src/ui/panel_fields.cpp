@@ -132,6 +132,8 @@ constexpr FloatField kFloats[] = {
     {"Climate", "AcVolume", &C::acVolume, 0.0f, 1.0f, 0.01f, "%.2f", "", "Volume do ar", nullptr,
      "Volume do som do ar saindo das saídas de ventilação. O padrão é bem discreto, abaixo do som do motor. Em 0, silencioso.",
      false, kPageClimate},
+    {"Dirt", "Amount", &C::dirtAmount, 0.25f, 3.0f, 0.05f, "%.2f", "×", "Quanto suja", nullptr,
+     "Com que rapidez a poeira se acumula no para-brisa enquanto você roda. Em 1, começa a aparecer depois de uns 20 km.", false, kPageWipers},
 };
 
 constexpr BoolField kBools[] = {
@@ -188,12 +190,15 @@ constexpr BoolField kBools[] = {
      "Começa cada sessão com o ar-condicionado ligado. O jogo não tem ar-condicionado próprio: este é um controle do mod.", kPageClimate},
     {"Climate", "FogHint", &C::fogHint, "Aviso do embaçado",
      "Na primeira vez que o vidro embaça em cada sessão, mostra na tela por alguns segundos o atalho do ar-condicionado.", kPageClimate},
+    {"Dirt", "Enabled", &C::dirtEnabled, "Vidro sujo", "Poeira da estrada no para-brisa, limpa com o borrifador e o limpador.", kPageWipers},
 };
 
 template <class E> int GetEnum(const Config& c, E Config::*m) { return static_cast<int>(c.*m); }
 
 constexpr int kQualityValues[] = {0, 1, 2, 3, 4};
 constexpr const char* kQualityLabels[] = {"BAIXA", "MÉDIA", "ALTA", "ULTRA", "EXPERIMENTAL"};
+constexpr int kNozzleValues[] = {0, 1};
+constexpr const char* kNozzleLabels[] = {"BASE", "PALHETAS"};
 constexpr int kRainSourceValues[] = {0, 1};
 constexpr const char* kRainSourceLabels[] = {"JOGO", "MANUAL"};
 constexpr int kPresetValues[] = {0, 1, 2, 3, 4, 5};
@@ -255,6 +260,9 @@ const EnumField kEnums[] = {
     {"Debug", "View", [](const Config& c) { return GetEnum(c, &C::debugView); },
      [](Config& c, int v) { c.debugView = static_cast<DebugView>(v); }, 15, kDebugViewValues, kDebugViewLabels, "Visualização",
      "Exibe uma camada interna da simulação no lugar da imagem normal.", kPageDiagnostics},
+    {"Dirt", "Nozzle", [](const Config& c) { return GetEnum(c, &C::washerNozzle); },
+     [](Config& c, int v) { c.washerNozzle = static_cast<WasherNozzle>(v); }, 2, kNozzleValues, kNozzleLabels, "Saída da água",
+     "De onde sai a água do borrifador: da base do para-brisa ou das palhetas.", kPageWipers},
 };
 
 constexpr OtherField kOthers[] = {
@@ -265,6 +273,7 @@ constexpr OtherField kOthers[] = {
     {"Rain", "RandomSeed", kPageWater},
     {"Debug", "DebugSeed", kPageDiagnostics},
     {"Climate", "AcHotkey", kPageClimate},
+    {"Dirt", "WasherHotkey", kPageWipers},
 };
 
 // English, index for index with the tables above (EnglishTextsMatch checks the keys).
@@ -355,6 +364,7 @@ constexpr TextEn kFloatsEn[] = {
      "slowly. Air volume still sets the overall volume."},
     {"Climate", "AcVolume", "Air volume", nullptr,
      "Volume of the sound of air coming out of the vents. The default is very discreet, well below the engine sound. At 0 it is silent."},
+    {"Dirt", "Amount", "How much dirt", nullptr, "How fast dust settles on the windshield as you drive. At 1 it starts to show after about 20 km."},
 };
 
 constexpr TextEn kBoolsEn[] = {
@@ -397,10 +407,12 @@ constexpr TextEn kBoolsEn[] = {
      "Starts every session with the air conditioning on. The game has no air conditioning of its own: this is a control of the mod."},
     {"Climate", "FogHint", "Fog hint", nullptr,
      "The first time the glass fogs up in each session, shows the air conditioning's hotkey on screen for a few seconds."},
+    {"Dirt", "Enabled", "Dirty glass", nullptr, "Road dust on the windshield, taken off with the washer and the wipers."},
 };
 
 constexpr const char* kQualityLabelsEn[] = {"LOW", "MEDIUM", "HIGH", "ULTRA", "EXPERIMENTAL"};
 constexpr const char* kRainSourceLabelsEn[] = {"GAME", "MANUAL"};
+constexpr const char* kNozzleLabelsEn[] = {"BASE", "BLADES"};
 constexpr const char* kPresetLabelsEn[] = {"AUTOMATIC", "CLEAR", "CLOUDY", "RAIN", "STORM", "CUSTOM"};
 constexpr const char* kWiperSourceLabelsEn[] = {"GAME", "MANUAL", "OFF"};
 constexpr const char* kWiperSpeedLabelsEn[] = {"INTERMITTENT", "SLOW", "FAST"};
@@ -450,6 +462,7 @@ constexpr EnumTextEn kEnumsEn[] = {
      "When the water is added to the image. Auto: before the HUD, with the end as a fallback. Before HUD: only there. At the "
      "end: over everything, including the HUD and menus.", kInjectionLabelsEn},
     {"Debug", "View", "View", "Shows an internal layer of the simulation instead of the normal image.", kDebugViewLabelsEn},
+    {"Dirt", "Nozzle", "Water from", "Where the washer's water comes from: the foot of the windshield or the blades.", kNozzleLabelsEn},
 };
 // clang-format on
 
