@@ -16713,9 +16713,9 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
             m.dryDecay += simDt * (1.0 - m.humidity) / 0.35 / 90.0 * evapScale; // the mist's decay rate (shaders/fields.hlsl, field0.y)
         }
         const bool dried = m.everWet ? m.time - m.lastWetAt > 90.0 && m.dryDecay > 4.6 : m.time > 3.0;
-        // (the blades' passes are recorded only while the simulation runs: it stays up while they may take dust off)
-        const bool washing = m.dirtShows && (m.time - m.wiperOnAt < 10.0 || (m.dirt.WashTime() >= 0.0 && m.time - m.dirt.WashTime() < 9.0));
-        const bool idle = !wet && !starting && !washing && dried && m.time - m.truckSince > 20.0;
+        // (dirt on the glass keeps everything running: at rest the depth, the cabin's glass and the picture before the HUD are done
+        // one frame in eight, and the dirt would not be seen until the wipers woke them)
+        const bool idle = !m.dirtShows && !wet && !starting && dried && m.time - m.truckSince > 20.0;
         if (idle != m.dryIdle) {
             m.dryIdle = idle;
             if (idle)

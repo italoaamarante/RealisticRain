@@ -4405,13 +4405,6 @@ void DirtOver(inout float3 colour, inout float alpha, float3 c, float a) {
     alpha = alpha * (1.0f - a) + a;
 }
 
-// The washer's water on the glass: its height (lumps, and runs that creep down) at glass point g.
-float WashHeight(float2 g, float t) {
-    const float lumps = 0.6f * DirtNoise(g * 16.0f) + 0.4f * DirtNoise(g * 42.0f);
-    const float runs = smoothstep(0.62f, 0.85f, DirtNoise(float2(g.x * 38.0f, (g.y + 0.12f * t) * 3.2f)));
-    return 0.9f * lumps + 0.8f * runs;
-}
-
 // How much of the line from the knock along angle `a`, `len` metres long, covers point d (from the knock); `wander`: its bends.
 float CrackRay(float2 d, float a, float len, float wander, float px, uint salt) {
     const float2 dir = float2(cos(a), sin(a));
@@ -4659,15 +4652,12 @@ float4 PSDirt(VSOut i) : SV_Target {
                   saturate(1.0f - (now - landed - 5.0f) / 2.0f);
         }
         wet = max(wet, push);
+        // the wet glass itself: barely there (a faint softening, no warping and no white patches - the water is seen in its drops),
+        // and the thin ridge the blades push along
         if (wet > 0.01f) {
-            const float e = 0.004f;
-            const float h0 = WashHeight(g, t);
-            const float2 slope = float2(WashHeight(g + float2(e, 0.0f), t) - h0, WashHeight(g + float2(0.0f, e), t) - h0) / e;
-            const float2 bent = i.uv + float2(slope.x, -slope.y) * (0.0006f * wet + 0.0006f * push);
-            const float3 through = g_scene.SampleLevel(g_linear, bent, 1.2f).rgb;
-            DirtOver(colour, alpha, through + light * 0.12f, saturate(wet * 0.9f));
-            DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.0f + 0.25f), 0.5f * wet * saturate((slope.y * 0.10f - slope.x * 0.05f - 0.35f) * 1.5f));
-            DirtOver(colour, alpha, float3(0.0f, 0.0f, 0.0f), 0.22f * wet * saturate(-slope.y * 0.10f - 0.35f));
+            const float3 soft = g_scene.SampleLevel(g_linear, i.uv, 1.5f).rgb;
+            DirtOver(colour, alpha, soft + light * 0.05f, 0.22f * saturate(wet));
+            DirtOver(colour, alpha, soft * 1.05f + light * 0.35f, 0.35f * push);
         }
 
         // drops held on the wet glass: small ones stay, the larger creep down
@@ -4725,7 +4715,7 @@ float4 PSDirt(VSOut i) : SV_Target {
                 const float trail = tau > 0.0f && g.y > head && g.y < y0
                                         ? saturate(1.0f - abs(g.x - x) / (0.4f * r)) * saturate(1.0f - (g.y - head) / 0.16f)
                                         : 0.0f;
-                const float water = max(body, 0.75f * trail) * life;
+                const float water = max(body, 0.40f * trail) * life;
                 if (water <= 0.0f) continue;
                 const float2 lensUv = i.uv + float2(-d.x, d.y * body) * (r / px) * 4.0f * K.screen.zw;
                 const float3 lens = g_scene.SampleLevel(g_linear, lensUv, 0.0f).rgb;
@@ -4741,7 +4731,7 @@ float4 PSDirt(VSOut i) : SV_Target {
             const int column = (int)floor(g.x / cell);
             [loop] for (uint n = 0u; n < 2u; ++n) {
                 const int2 c = int2(column, (int)n);
-                if (DirtHash(c, 131u) > 0.75f) continue;
+                if (DirtHash(c, 131u) > 0.30f) continue;
                 const float start = washAt + 0.3f + 3.0f * DirtHash(c, 133u);
                 const float fall = 0.10f + 0.22f * DirtHash(c, 137u);
                 const float from = K.glass.y * (0.35f + 0.60f * DirtHash(c, 139u));
@@ -4754,7 +4744,7 @@ float4 PSDirt(VSOut i) : SV_Target {
                 const float passed = start + (from - g.y) / fall; // when the drop went by here
                 if (wiped > passed) continue;
                 const float fade = saturate((2.6f - age) / 0.6f) * sides;
-                const float width = max(0.0022f + 0.0018f * DirtNoise(float2(g.y * 70.0f, (float)column)), 1.2f * px);
+                const float width = max(0.0014f + 0.0010f * DirtNoise(float2(g.y * 70.0f, (float)column)), 1.2f * px);
                 const float off = (g.x - x) / width;
                 const float trail = saturate(1.0f - abs(off)) * saturate(1.0f - (g.y - head) / 0.20f) * step(head, g.y);
                 const float2 drop = float2(g.x - x, (g.y - head) * 0.8f) / max(0.0058f, 2.0f * px);
@@ -4763,8 +4753,8 @@ float4 PSDirt(VSOut i) : SV_Target {
                 if (water <= 0.0f) continue;
                 const float2 lensUv = i.uv + float2(-off, 0.6f * body) * (width / px) * 5.0f * K.screen.zw;
                 const float3 lens = g_scene.SampleLevel(g_linear, lensUv, 0.0f).rgb;
-                DirtOver(colour, alpha, lens * 1.04f + light * 0.12f, saturate(water * 0.95f));
-                DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.2f + 0.35f), water * saturate(-off * 1.4f - 0.35f) * 0.6f);
+                DirtOver(colour, alpha, lens * 1.04f + light * 0.12f, saturate(water * 0.60f));
+                DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.2f + 0.35f), water * saturate(-off * 1.4f - 0.35f) * 0.3f);
                 DirtOver(colour, alpha, float3(0.0f, 0.0f, 0.0f), 0.25f * water * saturate(off * 1.6f - 0.6f));
             }
         }
