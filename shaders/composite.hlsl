@@ -4449,23 +4449,54 @@ float4 PSDirt(VSOut i) : SV_Target {
     // The dust: a faint uneven veil, thicker towards the glass's foot, and specks.
     const float veil = 0.65f * DirtNoise(g * 7.0f) + 0.35f * DirtNoise(g * 29.0f);
     const float foot = lerp(1.35f, 0.75f, saturate(g.y / max(K.glass.y, 0.1f)));
-    DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.05f + 0.13f * veil) * foot));
+    DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.07f + 0.19f * veil) * foot));
     [loop] for (uint layer = 0u; layer < 2u; ++layer) {
-        const float cell = layer == 0u ? 0.011f : 0.027f;
+        const float cell = layer == 0u ? 0.034f : 0.085f;
         const float2 q = g / cell;
         const int2 c = int2(floor(q));
-        if (DirtHash(c, 23u + layer) < level * (layer == 0u ? 0.40f : 0.16f) * foot) {
+        if (DirtHash(c, 23u + layer) < level * (layer == 0u ? 0.30f : 0.14f) * foot) {
             const float2 at = (float2(c) + 0.25f + 0.5f * float2(DirtHash(c, 31u + layer), DirtHash(c, 37u + layer))) * cell;
-            const float r = (layer == 0u ? 0.0011f : 0.0026f) * (0.5f + DirtHash(c, 41u + layer));
-            const float seen = max(r, 0.75f * px);
+            const float r = (layer == 0u ? 0.0030f : 0.0065f) * (0.5f + DirtHash(c, 41u + layer));
+            const float seen = max(r, 1.5f * px);
             const float cover = saturate((seen - length(g - at)) / px + 0.5f) * (r * r) / (seen * seen);
-            DirtOver(colour, alpha, float3(0.42f, 0.34f, 0.22f) * light, 0.50f * cover);
+            DirtOver(colour, alpha, float3(0.42f, 0.34f, 0.22f) * light, 0.34f * cover);
         }
     }
 
     // The washer's water: drops that land with the squirt (from the glass's foot) or behind the blades, until a blade takes them.
     const float washAt = K.dirt0.z;
     if (washAt >= 0.0f && now - washAt < 9.0f) {
+        // The wet sheet: it bends the road behind it and runs down the glass until a blade takes it, which leaves a
+        // thin sheen drying behind the blade - the wiped arc shows.
+        float wet = 0.0f;
+        float sheen = 0.0f;
+        const float ragged = DirtNoise(float2(g.x * 14.0f, 3.0f));
+        float reach = -1.0f;
+        if (K.dirt1.y > 0.5f) {
+            if (wiped >= washAt && wiped < washAt + 2.6f) sheen = saturate(1.0f - since / 1.3f);
+        } else {
+            [loop] for (uint n = 0u; n < 2u; ++n) {
+                const float nx = (n == 0u ? -0.22f : 0.22f) * K.glass.x;
+                const float side = abs(g.x - nx) - (0.07f + 0.34f * g.y) * (0.8f + 0.4f * ragged);
+                if (side < 0.0f && g.y < (0.68f + 0.16f * ragged) * K.glass.y) reach = washAt + g.y / 1.7f;
+            }
+            if (reach >= 0.0f && now >= reach) {
+                if (wiped > reach + 0.05f) sheen = saturate(1.0f - since / 1.3f);
+                else wet = saturate(1.0f - (now - reach) / 5.0f);
+            }
+        }
+        if (wet > 0.0f) {
+            const float2 q = float2(g.x * 38.0f, (g.y + 0.10f * (now - washAt)) * 9.0f);
+            const float2 bend = float2(DirtNoise(q) - 0.5f, DirtNoise(q + float2(17.0f, 5.0f)) - 0.5f);
+            const float3 through = g_scene.SampleLevel(g_linear, i.uv + bend * 0.016f, 1.5f).rgb;
+            const float run = smoothstep(0.62f, 0.95f, DirtNoise(float2(g.x * 75.0f, (g.y + 0.22f * (now - washAt)) * 4.0f)));
+            DirtOver(colour, alpha, through * 0.97f + run * light * 0.55f, saturate(wet * 1.6f) * 0.80f);
+        }
+        if (sheen > 0.0f) {
+            const float3 through = g_scene.SampleLevel(g_linear, i.uv, 1.0f).rgb;
+            DirtOver(colour, alpha, through + light * 0.12f, 0.45f * sheen * sheen);
+        }
+
         const float cell = 0.012f;
         const int2 c = int2(floor(g / cell));
         if (DirtHash(c, 53u) < 0.55f) {
@@ -4485,7 +4516,7 @@ float4 PSDirt(VSOut i) : SV_Target {
             }
             const float age = now - born;
             if (born >= 0.0f && age >= 0.0f && age < life) {
-                const float r = 0.0016f + 0.0032f * DirtHash(c, 71u);
+                const float r = 0.0022f + 0.0042f * DirtHash(c, 71u) * DirtHash(c, 73u);
                 const float2 d = (g - at) / r;
                 const float cover = saturate((r - length(g - at)) / px + 0.5f);
                 if (cover > 0.0f) {
