@@ -264,8 +264,6 @@ const std::vector<Field>& Schema() {
         f.push_back(BoolField("Dirt", "DirtRoad", "Dust settles much faster on dirt and gravel", &C::dirtRoad));
         f.push_back(EnumField("Dirt", "Crack", "Cracked windshield: off, always, or from a knock until repaired", &C::crackMode,
                               {CrackMode::Off, CrackMode::On, CrackMode::Auto}));
-        f.push_back(EnumField("Dirt", "Nozzle", "Where the washer's water comes from: the foot of the windshield or the wiper blades", &C::washerNozzle,
-                              {WasherNozzle::Base, WasherNozzle::Blades}));
         f.push_back(HotkeyField("Dirt", "WasherHotkey", "Squirts the windshield washer (e.g. ALT+J, F9)", &C::washerHotkey));
         f.push_back(BoolField("Dirt", "AutoWipe", "The washer also runs the wipers for a few passes, then stops them", &C::washerWipes));
         f.push_back(HotkeyField("Dirt", "WiperKey", "The key the game has on the wipers (ETS2: P)", &C::wiperKey));

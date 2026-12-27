@@ -203,8 +203,6 @@ template <class E> int GetEnum(const Config& c, E Config::*m) { return static_ca
 
 constexpr int kQualityValues[] = {0, 1, 2, 3, 4};
 constexpr const char* kQualityLabels[] = {"BAIXA", "MÉDIA", "ALTA", "ULTRA", "EXPERIMENTAL"};
-constexpr int kNozzleValues[] = {0, 1};
-constexpr const char* kNozzleLabels[] = {"BASE", "PALHETAS"};
 constexpr int kStrengthValues[] = {0, 1, 2};
 constexpr const char* kStrengthLabels[] = {"SUTIL", "MÉDIA", "FORTE"};
 constexpr int kCrackValues[] = {0, 1, 2};
@@ -276,9 +274,6 @@ const EnumField kEnums[] = {
     {"Dirt", "Crack", [](const Config& c) { return GetEnum(c, &C::crackMode); },
      [](Config& c, int v) { c.crackMode = static_cast<CrackMode>(v); }, 3, kCrackValues, kCrackLabels, "Vidro trincado",
      "Automático: trinca numa batida e só some no conserto. Se usar o TM True Realism, deixe em Não.", kPageDirt},
-    {"Dirt", "Nozzle", [](const Config& c) { return GetEnum(c, &C::washerNozzle); },
-     [](Config& c, int v) { c.washerNozzle = static_cast<WasherNozzle>(v); }, 2, kNozzleValues, kNozzleLabels, "Saída da água",
-     "De onde sai a água do borrifador: da base do para-brisa ou das palhetas.", kPageDirt},
 };
 
 constexpr OtherField kOthers[] = {
@@ -427,13 +422,12 @@ constexpr TextEn kBoolsEn[] = {
     {"Dirt", "Enabled", "Dirty glass", nullptr, "Road dust on the windshield, taken off with the washer and the wipers."},
     {"Dirt", "Insects", "Insects", nullptr, "Insects stick to the glass at speed; the washer and the wipers take them off."},
     {"Dirt", "DirtRoad", "Dust on dirt roads", nullptr, "On dirt and gravel the glass gets dirty much faster."},
-    {"Dirt", "Sound", "Washer sound", nullptr, "The pump and the spray, heard when the washer is pressed."},
     {"Dirt", "AutoWipe", "Wipe with it", nullptr, "The washer runs the wipers for a few passes and stops them. Uses the game's wiper key (P)."},
+    {"Dirt", "Sound", "Washer sound", nullptr, "The pump and the spray, heard when the washer is pressed."},
 };
 
 constexpr const char* kQualityLabelsEn[] = {"LOW", "MEDIUM", "HIGH", "ULTRA", "EXPERIMENTAL"};
 constexpr const char* kRainSourceLabelsEn[] = {"GAME", "MANUAL"};
-constexpr const char* kNozzleLabelsEn[] = {"BASE", "BLADES"};
 constexpr const char* kStrengthLabelsEn[] = {"SUBTLE", "MEDIUM", "STRONG"};
 constexpr const char* kCrackLabelsEn[] = {"NO", "YES", "AUTOMATIC"};
 constexpr const char* kPresetLabelsEn[] = {"AUTOMATIC", "CLEAR", "CLOUDY", "RAIN", "STORM", "CUSTOM"};
@@ -487,7 +481,6 @@ constexpr EnumTextEn kEnumsEn[] = {
     {"Debug", "View", "View", "Shows an internal layer of the simulation instead of the normal image.", kDebugViewLabelsEn},
     {"Dirt", "Strength", "Dirt strength", "How much the dust shows on the glass.", kStrengthLabelsEn},
     {"Dirt", "Crack", "Cracked glass", "Automatic: cracks on a knock until repaired. With TM True Realism, leave it on No.", kCrackLabelsEn},
-    {"Dirt", "Nozzle", "Water from", "Where the washer's water comes from: the foot of the windshield or the blades.", kNozzleLabelsEn},
 };
 // clang-format on
 

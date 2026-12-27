@@ -1,4 +1,4 @@
-// entries: cs:CSFieldUpdate=field_update cs:CSFieldClear=field_clear cs:CSWipeStrokes=wipe_strokes
+// entries: cs:CSFieldUpdate=field_update cs:CSFieldClear=field_clear cs:CSWipeStrokes=wipe_strokes cs:CSDirtWipe=dirt_wipe
 // Water film (um), micro-droplet density and the size of the droplets running drops left (mm) on the glass: deposition,
 // drainage, evaporation, wipers, nucleation. On the windshield also where and how its blades last wiped (the wipe record).
 #include "common/sim_shared.hlsli"
@@ -269,5 +269,34 @@ void CSWipeStrokes(uint3 id : SV_DispatchThreadID) {
         float mean = carried / (max(C.wiperA[i].z - C.wiperA[i].w, 1e-3f) * 1000.0f);
         arm.z = abs(turn) >= 1e-4f ? lerp(mean, arm.z, exp(-C.glass.z / 3.0f)) : arm.z * exp(-C.glass.z / 20.0f);
         g_wipeArmsOut[i] = arm;
+    }
+}
+
+// ------------------------------------------------------------------ CSDirtWipe: the windshield's wipe record for its dirt
+// When a blade last passed each point, for the dust, the insects and the washer (composite.hlsl PSDirt). Its own small
+// texture: the reference water keeps no record (its field and wipe record are made 8x8 while it runs), and without one no
+// blade ever cleaned anything. Only the texels swept this frame are written.
+[numthreads(8, 8, 1)]
+void CSDirtWipe(uint3 id : SV_DispatchThreadID) {
+    uint sw, sh;
+    g_wipeOut.GetDimensions(sw, sh);
+    if (id.x >= sw || id.y >= sh) return;
+    float2 uv = (float2(id.xy) + 0.5f) / float2((float)sw, (float)sh);
+    float2 p = float2((uv.x - 0.5f) * C.glass.x, (1.0f - uv.y) * C.glass.y);
+    uint wipers = min((uint)C.wiperC.x, 4u);
+    [loop] for (uint w = 0; w < wipers; ++w) {
+        float4 wa = C.wiperA[w];
+        float4 wb = C.wiperB[w];
+        if (wb.w > 0.5f) {
+            float4 sweep = g_wiperState[4 + w];
+            wb.xyz = float3(sweep.x, sweep.y, g_wiperState[w].z * sweep.w);
+        }
+        if (wb.z < 0.5f) continue;
+        float rad, ang;
+        if (!ArmPolar(p, wa.xy, C.wiperD[w].x, C.wiperP[w], rad, ang) || rad < wa.w || rad > wa.z) continue;
+        float span = wb.y - wb.x;
+        float into = ang - wb.x;
+        into -= 6.2831853f * floor((into + 3.14159265f) / 6.2831853f);
+        if (abs(span) > 1e-5f && into * span >= 0.0f && abs(into) <= abs(span)) g_wipeOut[id.xy] = uint2(asuint(C.glass.w), kWipeValid);
     }
 }

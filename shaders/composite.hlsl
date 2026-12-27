@@ -4668,7 +4668,7 @@ float4 PSDirt(VSOut i) : SV_Target {
                 const float slide = layer == 0u ? 0.0f : 0.03f * max(t - 0.7f, 0.0f);
                 const float2 q = float2(g.x, g.y + slide) / cell;
                 const int2 c = int2(floor(q));
-                if (DirtHash(c, 101u + layer) >= (layer == 0u ? (fromBlades ? 0.55f : 0.75f) : (fromBlades ? 0.30f : 0.38f)) * saturate(holding)) continue;
+                if (DirtHash(c, 101u + layer) >= (layer == 0u ? (fromBlades ? 0.55f : 0.42f) : (fromBlades ? 0.30f : 0.22f)) * saturate(holding)) continue;
                 const float2 at = (float2(c) + 0.3f + 0.4f * float2(DirtHash(c, 103u + layer), DirtHash(c, 107u + layer))) * cell;
                 const float born = washAt + max(at.y - slide, 0.0f) / speed + 0.4f * DirtHash(c, 109u + layer);
                 const float life = saturate((now - born) / 0.15f) * saturate(born + 5.0f - now);
@@ -4782,9 +4782,9 @@ float4 PSDirt(VSOut i) : SV_Target {
         jet = max(jet * 0.85f, spray * 0.75f);
         if (jet > 0.0f) {
             const float3 through = g_scene.SampleLevel(g_linear, i.uv, 3.0f).rgb;
-            DirtOver(colour, alpha, through * 0.45f + light * 1.5f + 0.16f, saturate(jet));
+            DirtOver(colour, alpha, through * 0.90f + light * 0.30f + 0.04f, saturate(0.28f * jet)); // (a mist, seen through)
         }
-        if (grain > 0.0f) DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.0f + 0.30f), saturate(grain * 0.85f));
+        if (grain > 0.0f) DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 1.2f + 0.18f), saturate(grain * 0.35f));
     }
 
     // The crack: over everything, and no blade takes it off.

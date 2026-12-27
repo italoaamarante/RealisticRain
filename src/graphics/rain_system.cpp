@@ -137,6 +137,7 @@
 #include "shaders/splat_trail_ps.h"
 #include "shaders/splat_trail_vs.h"
 #include "shaders/wipe_strokes.h"
+#include "shaders/dirt_wipe.h"
 #include "shaders/wiper_angles.h"
 #include "shaders/wiper_texels.h"
 
@@ -394,6 +395,12 @@ struct RainSystem::Impl {
     ComPtr<ID3D11ComputeShader> csSheetPin, csSheetAbsorb, csSheetEvents, csSheetWipeEmit, csSheetTiles, csSheetStep, csSheetWaves;
     ComPtr<ID3D11Buffer> sheetSubstepCb[hlsl::kSheetMaxSubsteps];
     ComPtr<ID3D11ComputeShader> csWipeStrokes;
+    // The windshield's wipe record for its dirt (shaders/fields.hlsl CSDirtWipe), whichever water runs.
+    static constexpr UINT kDirtWipeW = 512, kDirtWipeH = 256;
+    ComPtr<ID3D11ComputeShader> csDirtWipe;
+    ComPtr<ID3D11Texture2D> dirtWipe;
+    ComPtr<ID3D11ShaderResourceView> dirtWipeSrv;
+    ComPtr<ID3D11UnorderedAccessView> dirtWipeUav;
     ComPtr<ID3D11VertexShader> vsTrail, vsHeight, vsFullscreen;
     ComPtr<ID3D11VertexShader> vsPaneBox; // a pane's pass placed by the game's own camera (shaders/composite.hlsl VSPaneBox)
     ComPtr<ID3D11PixelShader> psTrail, psHeight, psResolveHeight, psComposite, psSolid, psCleanMask, psCleanPush, psFogRest, psDirt;
@@ -2935,6 +2942,7 @@ void ClearTraffic(); // the tracker, its pending read-backs and its order: anoth
         return look == 2 && !fxShared.ok ? 1 : look;
     }
     bool RunFx(int pane, PaneSim& p, double dt, const hlsl::SimConstants& sc);
+    void RecordDirtWipe(PaneSim& p, const hlsl::SimConstants& sc);
 
     bool CreateShaders();
     bool CreateSimResources(Quality q);
@@ -3163,6 +3171,7 @@ bool RainSystem::Impl::CreateShaders() {
     cs(field_update, sizeof(field_update), csFieldUpdate);
     cs(field_clear, sizeof(field_clear), csFieldClear);
     cs(wipe_strokes, sizeof(wipe_strokes), csWipeStrokes);
+    cs(dirt_wipe, sizeof(dirt_wipe), csDirtWipe);
     good = SUCCEEDED(dev->CreateVertexShader(splat_trail_vs, sizeof(splat_trail_vs), nullptr, &vsTrail)) && good;
     good = SUCCEEDED(dev->CreateVertexShader(splat_height_vs, sizeof(splat_height_vs), nullptr, &vsHeight)) && good;
     good = SUCCEEDED(dev->CreateVertexShader(fullscreen_vs, sizeof(fullscreen_vs), nullptr, &vsFullscreen)) && good;
@@ -13992,7 +14001,41 @@ void RainSystem::Impl::LowResolve(const hlsl::CompositeConstants& k) {
 }
 
 // The road dust and the washer's water over the finished windshield (shaders/composite.hlsl PSDirt): one pass, blended.
-void RainSystem::Impl::DirtPass(const hlsl::CompositeConstants& k) {
+void RainSystem::Impl::RecordDirtWipe(PaneSim& p, const hlsl::SimConstants& sc) {
+    if (!csDirtWipe) return;
+    if (!dirtWipeUav) {
+        D3D11_TEXTURE2D_DESC d{};
+        d.Width = kDirtWipeW;
+        d.Height = kDirtWipeH;
+        d.MipLevels = 1;
+        d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R32G32_UINT;
+        d.SampleDesc.Count = 1;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+        if (FAILED(dev->CreateTexture2D(&d, nullptr, &dirtWipe)) || FAILED(dev->CreateShaderResourceView(dirtWipe.Get(), nullptr, &dirtWipeSrv)) ||
+            FAILED(dev->CreateUnorderedAccessView(dirtWipe.Get(), nullptr, &dirtWipeUav)))
+            return;
+        const UINT zeros[4] = {0, 0, 0, 0};
+        ctx->ClearUnorderedAccessViewUint(dirtWipeUav.Get(), zeros);
+    }
+    ID3D11DeviceContext* c = ctx;
+    gfx::Upload(c, simCb.Get(), &sc, sizeof(sc));
+    c->CSSetShader(csDirtWipe.Get(), nullptr, 0);
+    ID3D11Buffer* cb = simCb.Get();
+    c->CSSetConstantBuffers(0, 1, &cb);
+    ID3D11ShaderResourceView* blades = BladeStateOf(p);
+    c->CSSetShaderResources(1, 1, &blades);
+    ID3D11UnorderedAccessView* u = dirtWipeUav.Get();
+    const UINT keep = static_cast<UINT>(-1);
+    c->CSSetUnorderedAccessViews(2, 1, &u, &keep);
+    c->Dispatch((kDirtWipeW + 7) / 8, (kDirtWipeH + 7) / 8, 1);
+    gfx::UnbindAll(c);
+}
+
+void RainSystem::Impl::DirtPass(const hlsl::CompositeConstants& base) {
+    // (PSDirt reads when a blade passed from the dirt's own record)
+    hlsl::CompositeConstants k = base;
+    k.wipe.w = dirtWipeSrv ? 2.0f : 0.0f;
     ID3D11DeviceContext* c = ctx;
     gfx::Upload(c, compositeCb.Get(), &k, sizeof(k));
     c->IASetInputLayout(nullptr);
@@ -14017,7 +14060,7 @@ void RainSystem::Impl::DirtPass(const hlsl::CompositeConstants& k) {
     c->PSSetShaderResources(0, 6, t);
     ID3D11ShaderResourceView* consts = k.gameView.y > 0.5f ? gameConstsSrv.Get() : nullptr;
     c->PSSetShaderResources(9, 1, &consts);
-    ID3D11ShaderResourceView* wiped = k.wipe.w > 0.5f ? panes[0].wipeSrv[panes[0].wipeIndex].Get() : nullptr;
+    ID3D11ShaderResourceView* wiped = dirtWipeSrv.Get();
     c->PSSetShaderResources(10, 1, &wiped);
     ID3D11ShaderResourceView* paneDepthMap = !(k.paneDepth.x > 0.0f) ? nullptr
                                              : k.paneDepth.w > 0.0f  ? learntBend.srv.Get()
@@ -16905,6 +16948,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
                 m.RunSimulation(p, stepDt, paneConstants[i], stepSubsteps);
                 m.ReadStats(p); // the statistics ring only advances with simulated frames
             }
+            if (i == 0 && m.dirtShows && simDt > 0.0) m.RecordDirtWipe(p, paneConstants[i]);
         }
         m.ReadSheetLedger(p);
         drops += p.activeDrops;
