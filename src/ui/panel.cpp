@@ -69,6 +69,8 @@ struct Live {
 
 // Session state (the panel keeps nothing on disk besides the .cfg).
 int g_page = kPageRain;
+// The wipers page holds one card more (dirty glass) under its first: the panel is taller there.
+float PanelHeight() { return g_page == kPageWipers ? 420.0f : kH; }
 bool g_compact = false;
 int g_requestedPage = -1; // SetPanelPage: kept until that page is drawn
 bool g_wasOpen = false;
@@ -1300,8 +1302,8 @@ void DrawRail(Plugin& p, const Live& L, std::uint32_t defaultTabs) {
     const RuntimeStats& s = p.Stats();
     const auto& t = p.LastTelemetry();
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(At(0, kHeadH), At(kRailW, kH), Cl(pal::kRailTop), Px(12), ImDrawFlags_RoundBottomLeft);
-    dl->AddLine(At(kRailW, kHeadH), At(kRailW, kH), Cl(pal::kDivider), Thin());
+    dl->AddRectFilled(At(0, kHeadH), At(kRailW, PanelHeight()), Cl(pal::kRailTop), Px(12), ImDrawFlags_RoundBottomLeft);
+    dl->AddLine(At(kRailW, kHeadH), At(kRailW, PanelHeight()), Cl(pal::kDivider), Thin());
     if (!c.enabled) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.35f);
 
     // Gauge and rain text (a click opens the RAIN tab).
@@ -1895,7 +1897,7 @@ void PageWipers(Plugin& p, Edits& e, const Live& L) {
     }
     EndCard();
 
-    if (BeginCard("##card.wipers.dirt", 0, 262, 212, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
+    if (BeginCard("##card.wipers.dirt", 0, 180, 170, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
         BoolRow(e, c, &C::dirtEnabled);
         if (c.dirtEnabled) {
             FloatRow(e, c, &C::dirtAmount);
@@ -3665,7 +3667,7 @@ void DrawPanel(Plugin& p, bool panelOpen) {
         g_offset = ImVec2(0, 0);
         g_offsetScale = Scale();
     }
-    const float w = Px(chooser ? kChooserW : kW), h = Px(chooser ? kChooserH : (g_compact ? kCompactH : kH));
+    const float w = Px(chooser ? kChooserW : kW), h = Px(chooser ? kChooserH : (g_compact ? kCompactH : PanelHeight()));
     ImVec2 pos((io.DisplaySize.x - w) * 0.5f + g_offset.x, io.DisplaySize.y - Px(12) - h + g_offset.y);
     pos.x = std::clamp(pos.x, Px(48) - w, io.DisplaySize.x - Px(48));
     pos.y = std::clamp(pos.y, 0.0f, io.DisplaySize.y - Px(48));
@@ -3706,7 +3708,7 @@ void DrawPanel(Plugin& p, bool panelOpen) {
 
                 ImGui::SetCursorScreenPos(At(kRailW, kHeadH));
                 ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, Px(16, 12));
-                if (ImGui::BeginChild("##rr.page", Px(kW - kRailW, kH - kHeadH), ImGuiChildFlags_AlwaysUseWindowPadding,
+                if (ImGui::BeginChild("##rr.page", Px(kW - kRailW, PanelHeight() - kHeadH), ImGuiChildFlags_AlwaysUseWindowPadding,
                                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
                     // A tab set aside for its defaults stays editable, dimmed: its values are kept but not applied.
                     const bool dim = g_page < kDefaultTabCount && ((defaultTabs >> g_page) & 1u);
