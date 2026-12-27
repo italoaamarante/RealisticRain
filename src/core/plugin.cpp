@@ -1111,8 +1111,10 @@ void Plugin::StartAutoWipe() {
     }
     wipeStage_ = 1;
     wipeTaps_ = 0;
-    wipeNext_ = now;
-    wipeEnd_ = now + 4.5;
+    // (from the glass's foot the drops are left a moment to show and start running before the blades come)
+    const double delay = config_.washerNozzle == WasherNozzle::Blades ? 0.0 : 1.5;
+    wipeNext_ = now + delay;
+    wipeEnd_ = now + delay + 4.5;
 }
 
 void Plugin::RunAutoWipe() {

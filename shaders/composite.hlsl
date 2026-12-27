@@ -4638,7 +4638,7 @@ float4 PSDirt(VSOut i) : SV_Target {
                 const float slide = layer == 0u ? 0.0f : 0.03f * max(t - 0.7f, 0.0f);
                 const float2 q = float2(g.x, g.y + slide) / cell;
                 const int2 c = int2(floor(q));
-                if (DirtHash(c, 101u + layer) >= (layer == 0u ? 0.55f : 0.30f) * saturate(holding)) continue;
+                if (DirtHash(c, 101u + layer) >= (layer == 0u ? (fromBlades ? 0.55f : 0.75f) : (fromBlades ? 0.30f : 0.38f)) * saturate(holding)) continue;
                 const float2 at = (float2(c) + 0.3f + 0.4f * float2(DirtHash(c, 103u + layer), DirtHash(c, 107u + layer))) * cell;
                 const float born = washAt + max(at.y - slide, 0.0f) / speed + 0.4f * DirtHash(c, 109u + layer);
                 const float life = saturate((now - born) / 0.15f) * saturate(born + 5.0f - now);
@@ -4653,6 +4653,44 @@ float4 PSDirt(VSOut i) : SV_Target {
                 const float3 lens = g_scene.SampleLevel(g_linear, lensUv, 0.0f).rgb;
                 DirtOver(colour, alpha, lens * (1.05f - 0.55f * saturate((dist - 0.55f) / 0.45f)) + light * 0.10f, 0.95f * body * life);
                 DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.5f + 0.45f), body * life * saturate(1.0f - length(d - float2(-0.3f, 0.4f)) / 0.42f));
+            }
+        }
+
+        // from the foot: the larger drops land, hang a moment and run down, leaving a thread behind
+        if (!fromBlades) {
+            const float cell = 0.034f;
+            const int column = (int)floor(g.x / cell);
+            [loop] for (uint k = 0u; k < 5u; ++k) {
+                const int2 c = int2(column, (int)k);
+                const float x0 = ((float)column + 0.3f + 0.4f * DirtHash(c, 151u)) * cell;
+                const float y0 = top * ((float)k + DirtHash(c, 153u)) / 5.0f;
+                float inJet = 0.0f;
+                [loop] for (uint n = 0u; n < 2u; ++n) {
+                    const float nx = (n == 0u ? -0.22f : 0.22f) * K.glass.x;
+                    const float u = (x0 - nx) / (0.008f + spread * y0);
+                    inJet = max(inJet, saturate(1.0f - u * u));
+                }
+                if (inJet < 0.15f || DirtHash(c, 155u) > 0.75f) continue;
+                const float born = washAt + y0 / speed + 0.6f * DirtHash(c, 157u);
+                if (now < born || now > born + 3.5f || wiped > born) continue;
+                const float tau = max(now - born - 0.15f - 0.7f * DirtHash(c, 159u), 0.0f);
+                const float head = y0 - min(0.115f * tau * tau, 0.31f * tau);
+                const float r = max(0.0052f + 0.0042f * DirtHash(c, 161u), 1.5f * px);
+                if (g.y < head - 1.5f * r || g.y > y0 + r) continue;
+                const float x = x0 + (tau > 0.0f ? 0.005f * sin(g.y * 25.0f + 6.0f * DirtHash(c, 163u)) : 0.0f);
+                const float life = saturate((now - born) / 0.12f) * saturate(born + 3.5f - now);
+                const float2 d = float2(g.x - x, (g.y - head) * (tau > 0.0f ? 0.75f : 1.0f)) / r;
+                const float dist = length(d);
+                const float body = saturate((1.0f - dist) * r / px + 0.5f);
+                const float trail = tau > 0.0f && g.y > head && g.y < y0
+                                        ? saturate(1.0f - abs(g.x - x) / (0.4f * r)) * saturate(1.0f - (g.y - head) / 0.16f)
+                                        : 0.0f;
+                const float water = max(body, 0.75f * trail) * life;
+                if (water <= 0.0f) continue;
+                const float2 lensUv = i.uv + float2(-d.x, d.y * body) * (r / px) * 4.0f * K.screen.zw;
+                const float3 lens = g_scene.SampleLevel(g_linear, lensUv, 0.0f).rgb;
+                DirtOver(colour, alpha, lens * (1.05f - 0.5f * body * saturate((dist - 0.55f) / 0.45f)) + light * 0.10f, saturate(0.95f * water));
+                DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 2.2f + 0.35f), body * life * saturate(1.0f - length(d - float2(-0.3f, 0.4f)) / 0.42f));
             }
         }
 
