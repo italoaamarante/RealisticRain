@@ -53,3 +53,29 @@ RR_TEST(GlassDirt_WashRemembersTheLevelAndTheMoment) {
     d.Wash(120.0, true);
     RR_CHECK(d.EarlierTime() == 110.0 && d.WashTime() == 120.0);
 }
+
+RR_TEST(GlassDirt_InsectsComeOffWashingByWashing) {
+    GlassDirt d;
+    d.Soil(); // full of insects: seven washings
+    const unsigned seed = d.BugSeed();
+    RR_CHECK(WashesNeeded(1.0) == 7 && WashesNeeded(0.05) == 3 && WashesNeeded(0.45) == 5);
+    double now = 100.0;
+    for (int k = 1; k <= 7; ++k, now += 20.0) {
+        d.Wash(now, k > 1);
+        d.NoteWiper(true);
+        RR_CHECK(d.BugsCleaned() > (k - 1) / 7.0 && d.BugSeed() == seed);
+        for (int i = 0; i < 100; ++i) d.Step(0.1, 0.0, 0.0, 1.0);
+    }
+    RR_CHECK(d.Bugs() == 0.0 && d.BugsCleaned() == 0.0 && d.BugSeed() != seed);
+}
+
+RR_TEST(GlassDirt_WashingWithoutWipersDoesNotCount) {
+    GlassDirt d;
+    d.Soil();
+    d.Wash(100.0, false);
+    d.Wash(120.0, false);
+    d.Wash(140.0, false);
+    RR_CHECK(d.BugsCleaned() < 0.15);
+    for (int i = 0; i < 200; ++i) d.Step(0.1, 0.0, 0.0, 1.0);
+    RR_CHECK(d.Bugs() == 1.0);
+}

@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "audio/washer_sound.h"
 #include "config/config.h"
 #include "core/runtime_stats.h"
 #include "debug/hang_watchdog.h"
@@ -436,6 +437,7 @@ private:
     sim::WaterFaultMonitor waterFaultMonitor_;
     std::string waterFaultTruck_; // the vehicle the monitor's "raindrops seen" stands for
     std::unique_ptr<AirSound> airSound_;
+    WasherSound washerSound_; // src/audio/washer_sound.h
     RuntimeStats stats_;
     game::TelemetrySnapshot lastTelemetry_;
 

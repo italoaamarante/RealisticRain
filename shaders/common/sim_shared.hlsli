@@ -459,6 +459,9 @@ struct CompositeConstants {
     // dirt2.w: how many.
     float4 washBlade[4];
     float4 washWay;
+    // The insects' cleaning, washing by washing: x how far they are off (0..1) where a blade passed after the last washing, y the
+    // same for the one before, z where they land (another after each full cleaning).
+    float4 washBugs;
 };
 
 // ---- wiper tracker constants (b0 of shaders/wiper.hlsl)

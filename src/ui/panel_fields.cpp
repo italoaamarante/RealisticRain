@@ -132,6 +132,8 @@ constexpr FloatField kFloats[] = {
     {"Climate", "AcVolume", &C::acVolume, 0.0f, 1.0f, 0.01f, "%.2f", "", "Volume do ar", nullptr,
      "Volume do som do ar saindo das saídas de ventilação. O padrão é bem discreto, abaixo do som do motor. Em 0, silencioso.",
      false, kPageClimate},
+    {"Dirt", "Volume", &C::washerVolume, 0.0f, 1.0f, 0.01f, "%.2f", "", "Volume do borrifador", nullptr,
+     "Volume do som da bomba e do spray. Em 0, silencioso.", false, kPageDirt},
     {"Dirt", "Amount", &C::dirtAmount, 0.25f, 3.0f, 0.05f, "%.2f", "×", "Quanto suja", nullptr,
      "Com que rapidez a poeira se acumula no para-brisa enquanto você roda. Em 1, começa a aparecer depois de uns 20 km.", false, kPageDirt},
 };
@@ -194,6 +196,7 @@ constexpr BoolField kBools[] = {
     {"Dirt", "Insects", &C::dirtInsects, "Insetos", "Insetos grudam no vidro em velocidade; saem com o borrifador e o limpador.", kPageDirt},
     {"Dirt", "DirtRoad", &C::dirtRoad, "Poeira na estrada de chão", "Na terra e no cascalho o vidro suja bem mais rápido.", kPageDirt},
     {"Dirt", "AutoWipe", &C::washerWipes, "Limpador junto", "O borrifador liga o limpador por algumas passadas e desliga. Usa a tecla do limpador do jogo (P).", kPageDirt},
+    {"Dirt", "Sound", &C::washerSound, "Som do borrifador", "Motorzinho da bomba e o chiado da água ao apertar o atalho do borrifador.", kPageDirt},
 };
 
 template <class E> int GetEnum(const Config& c, E Config::*m) { return static_cast<int>(c.*m); }
@@ -377,6 +380,7 @@ constexpr TextEn kFloatsEn[] = {
      "slowly. Air volume still sets the overall volume."},
     {"Climate", "AcVolume", "Air volume", nullptr,
      "Volume of the sound of air coming out of the vents. The default is very discreet, well below the engine sound. At 0 it is silent."},
+    {"Dirt", "Volume", "Washer volume", nullptr, "Volume of the pump and spray sound. At 0 it is silent."},
     {"Dirt", "Amount", "How much dirt", nullptr, "How fast dust settles on the windshield as you drive. At 1 it starts to show after about 20 km."},
 };
 
@@ -423,6 +427,7 @@ constexpr TextEn kBoolsEn[] = {
     {"Dirt", "Enabled", "Dirty glass", nullptr, "Road dust on the windshield, taken off with the washer and the wipers."},
     {"Dirt", "Insects", "Insects", nullptr, "Insects stick to the glass at speed; the washer and the wipers take them off."},
     {"Dirt", "DirtRoad", "Dust on dirt roads", nullptr, "On dirt and gravel the glass gets dirty much faster."},
+    {"Dirt", "Sound", "Washer sound", nullptr, "The pump and the spray, heard when the washer is pressed."},
     {"Dirt", "AutoWipe", "Wipe with it", nullptr, "The washer runs the wipers for a few passes and stops them. Uses the game's wiper key (P)."},
 };
 

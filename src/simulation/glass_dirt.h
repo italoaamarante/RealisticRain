@@ -15,6 +15,11 @@ inline constexpr double kWasherReachS = 0.35;
 // Metres driven above kBugSpeed, by day, from a clean glass to the most insects.
 inline constexpr double kBugFullMetres = 60000.0;
 inline constexpr double kBugSpeed = 11.0; // m/s
+// Insects come off a little with each washing: from 3 washings (a few) to 7 (a glass full of them).
+inline int WashesNeeded(double bugs) {
+    const double t = (bugs - 0.15) / 0.6;
+    return 3 + static_cast<int>((t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t) * 4.0 + 0.5);
+}
 
 // How many times faster the dust settles with the wheels on loose ground, at speed (m/s).
 inline double LooseGroundBoost(bool loose, double speed) {
@@ -32,7 +37,9 @@ public:
     void Clear();
     // The panel's test button: the fullest dust at once, no wash on record.
     void Soil() {
+        const unsigned seed = seed_ + 1u; // (other places every time)
         Clear();
+        seed_ = seed;
         level_ = 1.0;
         bugs_ = 1.0;
     }
@@ -45,6 +52,11 @@ public:
     double Bugs() const { return bugs_; }                   // 0..1
     double WashedBugs() const { return washedBugs_; }
     double EarlierBugs() const { return earlierBugs_; }
+    void NoteWiper(bool on) { wiped_ = wiped_ || on; }
+    // How far the insects are off (0..1) where a blade passed after the last washing, and after the one before it.
+    double BugsCleaned() const { return Share(washes_); }
+    double BugsCleanedEarlier() const { return Share(washes_ - 1); }
+    unsigned BugSeed() const { return seed_; } // where the insects land: another after each full cleaning
     bool Spraying(double now) const { return washTime_ >= 0.0 && now >= washTime_ && now - washTime_ < kWasherSprayS; }
 
 private:
@@ -52,6 +64,23 @@ private:
     double washedLevel_ = 0.0, washTime_ = -1.0;
     double earlierLevel_ = 0.0, earlierTime_ = -1.0;
     double bugs_ = 0.0, washedBugs_ = 0.0, earlierBugs_ = 0.0;
+    int washes_ = 0;
+    unsigned seed_ = 0u;
+    bool wiped_ = false;
+    double sinceWash_ = 0.0;
+
+    double Share(int washes) const {
+        if (washes <= 0) return 0.0;
+        const int need = WashesNeeded(washedBugs_);
+        return washes >= need ? 1.0 : static_cast<double>(washes) / need;
+    }
+    bool BugsDone() const { return washes_ > 0 && washes_ >= WashesNeeded(washedBugs_); }
+    void NewBugs() { // the glass is clean of them: what comes next lands elsewhere
+        bugs_ = bugs_ > washedBugs_ ? bugs_ - washedBugs_ : 0.0;
+        washedBugs_ = earlierBugs_ = 0.0;
+        washes_ = 0;
+        ++seed_;
+    }
 };
 
 // The cracked windshield: none, always, or from a knock that raises the cabin's damage while the truck moves, until it is

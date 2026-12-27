@@ -430,6 +430,7 @@ void Plugin::Shutdown() {
     hooks::SetGameInputBlocked(false);
     hooks::SetGameKeyboardBlocked(false);
     tracker_.Detach();
+    washerSound_.Stop();
     airSound_.reset(); // stops its thread and closes the audio device before the DLL can go
     rain_.reset();
     overlay_.Shutdown();
@@ -1177,6 +1178,8 @@ void Plugin::PollHotkey() {
         washerHotkeyWasDown_ = false;
     } else if (HotkeyPressed(config_.washerHotkey, washerHotkeyWasDown_) && rain_) {
         rain_->Wash();
+        if (config_.washerSound)
+            washerSound_.Play(config_.washerNozzle == WasherNozzle::Blades ? 2.2 : 1.6, config_.washerVolume);
         StartAutoWipe();
         LogInfo("Washer ({})", FormatHotkey(config_.washerHotkey));
     }

@@ -15177,6 +15177,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
             m.dirt.Wash(m.time, m.wiperOnAt > m.dirt.WashTime());
             m.rainWipeS = 0.0;
         }
+        m.dirt.NoteWiper(wm != sim::WiperMode::Off);
         // Real rain under working wipers washes too.
         if (m.rainIntensity > 0.25 && wm != sim::WiperMode::Off) {
             m.rainWipeS += simDt;
@@ -18805,6 +18806,8 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
                 k.dirt1 = float4(dusty ? static_cast<float>(dirt.EarlierTime()) : -1.0f, cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f,
                                  strength, bugs ? static_cast<float>(dirt.Bugs()) : 0.0f);
                 k.dirt2 = float4(static_cast<float>(dirt.WashedBugs()), static_cast<float>(crack.Seed()), static_cast<float>(dirt.EarlierBugs()), 0.0f);
+                k.washBugs = float4(static_cast<float>(dirt.BugsCleaned()), static_cast<float>(dirt.BugsCleanedEarlier()),
+                                    static_cast<float>(dirt.BugSeed() % 1000u), 0.0f);
                 // the washer's blades: the game's own where they are read, else the model's arms
                 if (dirt.WashTime() >= 0.0 && time - dirt.WashTime() < 9.0) {
                     Vec2 e0[4], e1[4];

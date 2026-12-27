@@ -159,6 +159,8 @@ struct Config {
     Hotkey washerHotkey{'J', false, false, true}; // ALT+J: squirt the washer
     bool washerWipes = true;                      // the washer runs the truck's wipers for a few passes (presses the game's wiper key)
     Hotkey wiperKey{'P', false, false, false};    // the game's own wiper key
+    bool washerSound = true;                      // the pump and the spray, heard (src/audio/washer_sound.h)
+    float washerVolume = 0.75f;                   // 0..1
 
     // [Climate] the cabin's air: condensation on the inside of the glass in rain, cleared by the air conditioning
     bool interiorFog = false;       // the glass fogs up on the inside in rain while the air conditioning is off

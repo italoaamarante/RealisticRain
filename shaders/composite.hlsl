@@ -4512,42 +4512,82 @@ float4 PSDirt(VSOut i) : SV_Target {
         alpha = strong;
     }
 
-    // Insects stuck at speed: a squashed blot with runs up the glass and specks around it. The first passes after the washer
-    // smear them, then they are gone.
+    // Insects stuck at speed: a squashed middle with dark bits of body, splash around it and the film the wind drags up the
+    // glass. Each washing takes a part of them off and spreads the rest along the blades' way.
     {
         const float cell = 0.11f;
         const float2 q = g / cell;
-        const int2 c = int2(floor(q));
-        const float pick = DirtHash(c, 61u) / 0.16f;
-        if (pick < K.dirt1.w) {
-            const bool hit = washedHere && pick < K.dirt2.x;
-            const bool cleared = washedEarlier && !washedHere && pick < K.dirt2.z;
-            const float smear = hit ? saturate((washAt + 2.8f - now) / 1.2f) : 0.0f;
-            const float shown = cleared ? 0.0f : (hit ? 0.6f * smear : 1.0f);
-            if (shown > 0.0f) {
-                const float2 at = (float2(c) + 0.3f + 0.4f * float2(DirtHash(c, 63u), DirtHash(c, 67u))) * cell;
-                const float roll = DirtHash(c, 65u);
-                const float R = 0.006f + 0.012f * roll * roll;
-                float2 d = g - at;
-                d.x /= hit ? 2.6f : 1.0f; // (smeared along the blade's way)
-                const float len = length(d);
-                const float turn = atan2(d.y, d.x + 1e-6f);
-                const float blob = R * (0.30f + 0.75f * DirtNoise(float2(turn * 2.2f + 9.0f, roll * 40.0f)));
-                float goo = saturate((blob - len) / px + 0.5f);
-                const float up = d.y / (2.6f * R);
-                const float lean = (DirtHash(c, 69u) - 0.5f) * 0.7f;
-                if (up > 0.0f && up < 1.0f && DirtNoise(float2(d.y * 260.0f, roll * 13.0f)) > 0.38f)
-                    goo = max(goo, saturate((0.16f * R * (1.2f - up) - abs(d.x - lean * d.y)) / px + 0.5f));
-                [loop] for (uint n = 0u; n < 5u; ++n) {
-                    const float a = 6.283f * DirtHash(c, 81u + n);
-                    const float2 dot_ = float2(cos(a), 0.8f * sin(a)) * R * (0.9f + 1.1f * DirtHash(c, 91u + n));
-                    goo = max(goo, saturate((max(0.14f * R, 0.8f * px) - length(d - dot_)) / px + 0.5f));
-                }
-                const float3 gooColour = DirtHash(c, 66u) < 0.66f ? float3(0.34f, 0.25f, 0.05f) : float3(0.42f, 0.37f, 0.22f);
-                const float shine = saturate(light * 3.5f + 0.12f);
-                DirtOver(colour, alpha, gooColour * shine, 0.80f * goo * shown);
-                const float body = saturate((0.34f * R * (0.6f + 0.8f * DirtNoise(g * 420.0f)) - len) / px + 0.5f);
-                DirtOver(colour, alpha, float3(0.014f, 0.008f, 0.002f), 0.85f * body * shown);
+        const int2 home = int2(floor(q));
+        const uint seed = (uint)K.washBugs.z * 131u;
+        const float shine = saturate(light * 3.5f + 0.12f);
+        [loop] for (uint n = 0u; n < 9u; ++n) {
+            const int2 c = home + int2(int(n % 3u), int(n / 3u)) - 1;
+            const float pick = DirtHash(c, 61u + seed) / 0.24f;
+            if (pick >= K.dirt1.w) continue;
+            float off = 0.0f;
+            if (washedHere && pick < K.dirt2.x) off = K.washBugs.x;
+            else if (washedEarlier && !washedHere && pick < K.dirt2.z) off = K.washBugs.y;
+            if (off >= 0.999f) continue;
+            const float2 at = (float2(c) + 0.3f + 0.4f * float2(DirtHash(c, 63u + seed), DirtHash(c, 67u + seed))) * cell;
+            const float size = DirtHash(c, 65u + seed);
+            const float own = DirtHash(c, 66u + seed);
+            const float R = size < 0.18f ? 0.012f + 0.006f * own : (size < 0.5f ? 0.0065f + 0.0035f * own : 0.0022f + 0.0022f * own);
+            const float2 d = g - at;
+            if (abs(d.x) > 7.0f * R || d.y > 6.0f * R || d.y < -3.0f * R) continue;
+            const float kind = DirtHash(c, 68u + seed);
+            const float3 tint = kind < 0.28f ? float3(0.42f, 0.36f, 0.04f) : (kind < 0.50f ? float3(0.30f, 0.38f, 0.05f)
+                : (kind < 0.62f ? float3(0.45f, 0.47f, 0.30f) : (kind < 0.76f ? float3(0.36f, 0.20f, 0.03f) : float3(0.20f, 0.035f, 0.022f))));
+            const float3 goo = tint * shine;
+            const float left = saturate(1.0f - off);
+            const float direct = off > 0.0f ? 0.55f * pow(left, 1.6f) : 1.0f;
+            const float grain = 0.35f + 0.9f * DirtNoise(g * 620.0f) + 0.5f * (DirtNoise(g * 170.0f) - 0.5f);
+
+            // the film and streaks dragged up and outwards
+            const float lean = (at.x / max(K.glass.x, 0.1f)) * 0.9f + (DirtHash(c, 69u + seed) - 0.5f) * 0.3f;
+            const float2 dir = float2(sin(lean), cos(lean));
+            const float along = dot(d, dir);
+            const float across = dot(d, float2(dir.y, -dir.x));
+            const float L = R * (2.2f + 2.8f * DirtHash(c, 70u + seed));
+            const float k = along / L;
+            float tail = 0.0f;
+            if (k > 0.0f && k < 1.0f) {
+                const float wide = R * 0.85f * pow(saturate(1.0f - k), 0.8f) + 0.0004f;
+                const float film = saturate((wide - abs(across)) / max(0.35f * R, px) + 0.5f);
+                const float streak = saturate(DirtNoise(float2(across / (0.22f * R) + 40.0f * own, k * 2.0f)) * 2.6f - 1.25f)
+                    * step(0.45f * k, DirtNoise(float2(k * 9.0f, own * 31.0f + across * 90.0f)));
+                tail = film * (0.34f * left + 0.55f * streak);
+            }
+            DirtOver(colour, alpha, goo, saturate(tail * grain * direct));
+
+            // the squashed middle, its arms and the specks around it
+            const float len = length(float2(d.x, d.y / 0.72f));
+            const float turn = atan2(d.y, d.x + 1e-6f);
+            const float blob = R * (0.50f + 0.95f * DirtNoise(float2(turn * 2.6f + 9.0f, own * 40.0f)));
+            float splat = saturate((blob - len) / max(px, 0.0006f) + 0.5f);
+            const float ray = DirtNoise(float2(turn * 9.0f + 20.0f, own * 17.0f));
+            if (ray > 0.68f) splat = max(splat, 0.8f * saturate((R * (1.0f + 2.4f * (ray - 0.68f) * 3.0f) - len) / max(px, 0.0006f) + 0.5f));
+            const float2 speckCell = g / max(0.34f * R, 1.6f * px);
+            const int2 sc = int2(floor(speckCell));
+            if (len > R && len < 2.4f * R && DirtHash(sc, 77u + seed) > 0.86f)
+                splat = max(splat, saturate((0.3f - length(frac(speckCell) - 0.5f)) * 5.0f));
+            DirtOver(colour, alpha, goo, saturate(0.85f * splat * grain * direct));
+
+            // bits of the body
+            float body = 0.0f;
+            [loop] for (uint b = 0u; b < 4u; ++b) {
+                const float2 bit = dir * R * (DirtHash(c, 81u + b + seed) * 1.0f - 0.3f) + float2(dir.y, -dir.x) * R * (DirtHash(c, 91u + b + seed) - 0.5f) * 0.8f;
+                const float r = R * (0.10f + 0.18f * DirtHash(c, 101u + b + seed));
+                body = max(body, saturate((r * (0.6f + 0.8f * DirtNoise(g * 700.0f)) - length(d - bit)) / max(px, 0.0004f) + 0.5f));
+            }
+            const float core = off > 0.0f ? 0.40f * sqrt(left) : 1.0f;
+            DirtOver(colour, alpha, float3(0.010f, 0.007f, 0.003f), 0.90f * body * core);
+
+            // what the blade spread along its way
+            if (off > 0.0f) {
+                const float reach = R * (2.0f + 4.0f * off);
+                const float2 e = float2(d.x / reach, d.y / (0.9f * R));
+                const float spread = saturate(1.0f - dot(e, e)) * saturate(DirtNoise(float2(d.y / (0.18f * R) + own * 50.0f, d.x * 40.0f)) * 1.8f - 0.25f);
+                DirtOver(colour, alpha, goo, saturate(0.80f * spread * pow(left, 1.3f)));
             }
         }
     }
