@@ -16,6 +16,31 @@ RR_TEST(GlassDirt_SettlesWithDistanceNotStanding) {
     RR_CHECK(d.Level() == before);
 }
 
+RR_TEST(GlassCrack_KnockCracksAndRepairClears) {
+    GlassCrack c;
+    c.Step(2, 0.05, 20.0);
+    RR_CHECK(c.Seed() == 0u); // the first reading is no knock
+    c.Step(2, 0.0501, 20.0);
+    RR_CHECK(c.Seed() == 0u); // slow wear
+    c.Step(2, 0.08, 20.0);
+    RR_CHECK(c.Seed() != 0u);
+    c.Step(0, 0.08, 20.0);
+    RR_CHECK(c.Seed() == 0u);
+    c.Step(2, 0.0, 0.0);
+    RR_CHECK(c.Seed() == 0u); // repaired
+    c.Step(1, 0.0, 0.0);
+    RR_CHECK(c.Seed() != 0u);
+}
+
+RR_TEST(GlassDirt_InsectsNeedSpeedAndLooseGroundSoilsFaster) {
+    GlassDirt d;
+    for (int i = 0; i < 1000; ++i) d.Step(0.1, 5.0, 0.0, 1.0);
+    RR_CHECK(d.Bugs() == 0.0);
+    for (int i = 0; i < 1000; ++i) d.Step(0.1, 20.0, 0.0, 1.0);
+    RR_CHECK(d.Bugs() > 0.0);
+    RR_CHECK(LooseGroundBoost(false, 20.0) == 1.0 && LooseGroundBoost(true, 0.0) == 1.0 && LooseGroundBoost(true, 30.0) == 15.0);
+}
+
 RR_TEST(GlassDirt_WashRemembersTheLevelAndTheMoment) {
     GlassDirt d;
     for (int i = 0; i < 12000; ++i) d.Step(0.1, 20.0, 0.0, 1.0);

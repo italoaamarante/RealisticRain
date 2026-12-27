@@ -83,6 +83,9 @@ SCSAPI_VOID OnEventConfiguration(const scs_event_t, const void* info, const scs_
     if (g_self) g_self->OnConfiguration(info);
 }
 
+// The game's substances that are loose ground (the "substances" configuration), by index.
+bool g_looseSubstance[256] = {};
+
 const scs_named_value_t* FindAttribute(const scs_telemetry_configuration_t& cfg, const char* name) {
     for (const scs_named_value_t* a = cfg.attributes; a && a->name; ++a)
         if (std::strcmp(a->name, name) == 0) return a;
@@ -161,6 +164,9 @@ bool Telemetry::Init(std::uint32_t apiVersion, const scs_telemetry_init_params_v
     ch(SCS_TELEMETRY_TRUCK_CHANNEL_engine_enabled, SCS_VALUE_TYPE_bool, StoreBool, &w.engineEnabled);
     ch(SCS_TELEMETRY_TRUCK_CHANNEL_dashboard_backlight, SCS_VALUE_TYPE_float, StoreFloat, &w.dashboardBacklight);
     ch(SCS_TELEMETRY_TRUCK_CHANNEL_wear_cabin, SCS_VALUE_TYPE_float, StoreFloat, &w.wearCabin);
+    for (scs_u32_t wheel = 0; wheel < 4; ++wheel) // (a truck has at least four; a missing one reads as road)
+        params->register_for_channel(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_substance, wheel, SCS_VALUE_TYPE_u32, SCS_TELEMETRY_CHANNEL_FLAG_no_value,
+                                     StoreU32, &w.wheelSubstance[wheel]);
     ch(SCS_TELEMETRY_CHANNEL_game_time, SCS_VALUE_TYPE_u32, StoreU32, &w.gameTimeMinutes);
     ch(SCS_TELEMETRY_CHANNEL_local_scale, SCS_VALUE_TYPE_float, StoreFloat, &w.localScale);
     ch(SCS_TELEMETRY_CHANNEL_multiplayer_time_offset, SCS_VALUE_TYPE_s32, StoreS32, &w.multiplayerTimeOffset);
@@ -214,6 +220,10 @@ void Telemetry::OnFrameStart(std::uint64_t simulationUs, std::uint64_t renderUs)
 
 void Telemetry::OnFrameEnd() {
     ++working_.telemetryFrames;
+    int loose = 0;
+    for (const std::uint32_t substance : working_.wheelSubstance)
+        if (substance < 256u && g_looseSubstance[substance]) ++loose;
+    working_.onLooseGround = loose >= 2;
     {
         std::lock_guard lock(mutex_);
         published_ = working_;
@@ -228,6 +238,19 @@ void Telemetry::OnPause(bool paused) {
 
 void Telemetry::OnConfiguration(const void* info) {
     const auto* cfg = static_cast<const scs_telemetry_configuration_t*>(info);
+    if (cfg && cfg->id && std::strcmp(cfg->id, SCS_TELEMETRY_CONFIG_substances) == 0) {
+        std::memset(g_looseSubstance, 0, sizeof(g_looseSubstance));
+        for (const scs_named_value_t* a = cfg->attributes; a && a->name; ++a) {
+            if (std::strcmp(a->name, SCS_TELEMETRY_CONFIG_ATTRIBUTE_id) != 0 || a->index >= 256u || a->value.type != SCS_VALUE_TYPE_string ||
+                !a->value.value_string.value)
+                continue;
+            const char* name = a->value.value_string.value;
+            for (const char* word : {"dirt", "gravel", "sand", "grass", "mud", "soil", "earth"})
+                if (std::strstr(name, word)) g_looseSubstance[a->index] = true;
+            LogInfo("Ground substance {}: '{}'{}", a->index, name, g_looseSubstance[a->index] ? " (loose)" : "");
+        }
+        return;
+    }
     if (!cfg || !cfg->id || std::strcmp(cfg->id, SCS_TELEMETRY_CONFIG_truck) != 0) return;
     auto& w = working_;
     const auto* cabin = FindAttribute(*cfg, SCS_TELEMETRY_CONFIG_ATTRIBUTE_cabin_position);

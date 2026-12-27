@@ -258,6 +258,12 @@ const std::vector<Field>& Schema() {
         // Dirt
         f.push_back(BoolField("Dirt", "Enabled", "Road dust settles on the windshield as you drive; the washer and the wipers take it off", &C::dirtEnabled));
         f.push_back(FloatField("Dirt", "Amount", "How fast the dust settles (1: faint after about 20 km, full after 80 km)", &C::dirtAmount, 0.25f, 3.0f));
+        f.push_back(EnumField("Dirt", "Strength", "How thick the dust looks", &C::dirtStrength,
+                              {DirtStrength::Subtle, DirtStrength::Medium, DirtStrength::Strong}));
+        f.push_back(BoolField("Dirt", "Insects", "Insects stick to the windshield at speed; the washer and the wipers take them off", &C::dirtInsects));
+        f.push_back(BoolField("Dirt", "DirtRoad", "Dust settles much faster on dirt and gravel", &C::dirtRoad));
+        f.push_back(EnumField("Dirt", "Crack", "Cracked windshield: off, always, or from a knock until repaired", &C::crackMode,
+                              {CrackMode::Off, CrackMode::On, CrackMode::Auto}));
         f.push_back(EnumField("Dirt", "Nozzle", "Where the washer's water comes from: the foot of the windshield or the wiper blades", &C::washerNozzle,
                               {WasherNozzle::Base, WasherNozzle::Blades}));
         f.push_back(HotkeyField("Dirt", "WasherHotkey", "Squirts the windshield washer (e.g. ALT+J, F9)", &C::washerHotkey));
@@ -348,6 +354,8 @@ const char* ToString(InjectionPoint p) {
     return "Auto";
 }
 const char* ToString(WasherNozzle n) { return n == WasherNozzle::Blades ? "Blades" : "Base"; }
+const char* ToString(DirtStrength s) { return s == DirtStrength::Subtle ? "Subtle" : s == DirtStrength::Strong ? "Strong" : "Medium"; }
+const char* ToString(CrackMode m) { return m == CrackMode::On ? "On" : m == CrackMode::Auto ? "Auto" : "Off"; }
 
 const char* ToString(GameDrops d) {
     switch (d) {

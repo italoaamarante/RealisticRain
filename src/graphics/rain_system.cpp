@@ -399,6 +399,7 @@ struct RainSystem::Impl {
     ComPtr<ID3D11PixelShader> psTrail, psHeight, psResolveHeight, psComposite, psSolid, psCleanMask, psCleanPush, psFogRest, psDirt;
     ComPtr<ID3D11BlendState> blendDirt;
     sim::GlassDirt dirt;
+    sim::GlassCrack crack;
     bool washAsked = false;
     bool dirtShows = false;    // dust or the washer's water to draw: the composite runs on dry glass too
     double rainWipeS = 0.0;    // s of wiping in real rain since the glass was last counted washed
@@ -14980,6 +14981,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
         m.truckRevision = t.configRevision;
         m.truckSince = m.time;
         m.dirt.Clear(); // (another truck, another glass)
+        m.crack = {};
         {
             std::lock_guard lock(m.projMutex);
             m.dropCamera.Reset(m.frame); // (another vehicle: its own cabin camera - stage 3B)
@@ -15165,7 +15167,9 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
     if (wm != sim::WiperMode::Off) m.wiperOnAt = m.time;
     // Road dust and the washer (src/simulation/glass_dirt.h).
     if (cfg.dirtEnabled) {
-        m.dirt.Step(simDt, t.speed, m.rainIntensity, cfg.dirtAmount);
+        const double hour = t.TimeOfDayHours();
+        m.dirt.Step(simDt, t.speed, m.rainIntensity, cfg.dirtAmount, sim::LooseGroundBoost(cfg.dirtRoad && t.onLooseGround, t.speed),
+                    hour < 6.0 || hour >= 18.0);
         if (m.washAsked && simDt > 0.0) {
             m.dirt.Wash(m.time, m.wiperOnAt > m.dirt.WashTime());
             m.rainWipeS = 0.0;
@@ -15180,7 +15184,10 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
         }
     }
     m.washAsked = false;
-    m.dirtShows = cfg.dirtEnabled && (m.dirt.Level() > 0.03 || (m.dirt.WashTime() >= 0.0 && m.time - m.dirt.WashTime() < 9.0));
+    if (!t.paused) m.crack.Step(static_cast<int>(cfg.crackMode), t.wearCabin, t.speed);
+    m.dirtShows = (cfg.dirtEnabled && (m.dirt.Level() > 0.03 || (cfg.dirtInsects && m.dirt.Bugs() > 0.02) ||
+                                       (m.dirt.WashTime() >= 0.0 && m.time - m.dirt.WashTime() < 9.0))) ||
+                  m.crack.Seed() > 0u;
     // Which blades wipe the water: the game's own, followed on the windshield once its arms are measured; the model, with
     // the game's wiper mode, where the blades cannot be seen; none while the windshield is in view but its blades are not
     // measured yet (the first strokes) - no modelled blade may sweep where the real one is not. Should the game's blades
@@ -18788,9 +18795,13 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
                 }
             }
             if (i == 0 && dirtShows) {
-                k.dirt0 = float4(static_cast<float>(dirt.Level()), static_cast<float>(dirt.WashedLevel()), static_cast<float>(dirt.WashTime()),
-                                 static_cast<float>(dirt.EarlierLevel()));
-                k.dirt1 = float4(static_cast<float>(dirt.EarlierTime()), cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f, 0.0f, 0.0f);
+                const bool dusty = cfg.dirtEnabled, bugs = dusty && cfg.dirtInsects;
+                k.dirt0 = float4(dusty ? static_cast<float>(dirt.Level()) : 0.0f, static_cast<float>(dirt.WashedLevel()),
+                                 dusty ? static_cast<float>(dirt.WashTime()) : -1.0f, static_cast<float>(dirt.EarlierLevel()));
+                const float strength = cfg.dirtStrength == DirtStrength::Subtle ? 1.0f : cfg.dirtStrength == DirtStrength::Strong ? 3.4f : 2.1f;
+                k.dirt1 = float4(dusty ? static_cast<float>(dirt.EarlierTime()) : -1.0f, cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f,
+                                 strength, bugs ? static_cast<float>(dirt.Bugs()) : 0.0f);
+                k.dirt2 = float4(static_cast<float>(dirt.WashedBugs()), static_cast<float>(crack.Seed()), static_cast<float>(dirt.EarlierBugs()), 0.0f);
                 dirtK = k;
             }
             Composite(pane, k, vDepthValid, rect);

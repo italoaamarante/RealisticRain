@@ -452,7 +452,8 @@ struct CompositeConstants {
     // level (0..1), y its level at the washer's last press, z that press's time (s, proj.w's clock; < 0: none), w the level at the
     // press before; dirt1: x that press's time (< 0: none), y 1: the water comes from the blades, 0: from the glass's foot.
     float4 dirt0;
-    float4 dirt1;
+    float4 dirt1; // z: the dust's strength (opacity multiplier), w: the insects (0..1)
+    float4 dirt2; // x: insects at the last press, y: the crack (0: none, else its shape), z: insects at the press before
 };
 
 // ---- wiper tracker constants (b0 of shaders/wiper.hlsl)
