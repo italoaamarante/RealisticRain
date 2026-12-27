@@ -161,6 +161,7 @@ struct Config {
     Hotkey wiperKey{'P', false, false, false};    // the game's own wiper key
     bool washerSound = true;                      // the pump and the spray, heard (src/audio/washer_sound.h)
     float washerVolume = 0.75f;                   // 0..1
+    float washerSpray = 0.7f;                     // 0.2..1.5: how strongly the washer's jets show on the glass
 
     // [Climate] the cabin's air: condensation on the inside of the glass in rain, cleared by the air conditioning
     bool interiorFog = false;       // the glass fogs up on the inside in rain while the air conditioning is off

@@ -4795,9 +4795,9 @@ float4 PSDirt(VSOut i) : SV_Target {
         jet = max(jet * 0.85f, spray * 0.75f);
         if (jet > 0.0f) {
             const float3 through = g_scene.SampleLevel(g_linear, i.uv, 3.0f).rgb;
-            DirtOver(colour, alpha, through * 0.90f + light * 0.30f + 0.04f, saturate(0.28f * jet)); // (a mist, seen through)
+            DirtOver(colour, alpha, through * 0.90f + light * 0.30f + 0.04f, saturate(0.28f * K.washBugs.w * jet)); // (a mist, seen through; washBugs.w: the jets' strength setting)
         }
-        if (grain > 0.0f) DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 1.2f + 0.18f), saturate(grain * 0.35f));
+        if (grain > 0.0f) DirtOver(colour, alpha, float3(1.0f, 1.0f, 1.0f) * (light * 1.2f + 0.18f), saturate(grain * 0.35f * K.washBugs.w));
     }
 
     // The crack: over everything, and no blade takes it off.

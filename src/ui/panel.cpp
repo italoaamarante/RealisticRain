@@ -70,7 +70,7 @@ struct Live {
 // Session state (the panel keeps nothing on disk besides the .cfg).
 int g_page = kPageRain;
 // The dirty glass page holds one tall card: the panel is taller there.
-float PanelHeight() { return g_page == kPageDirt ? 440.0f : kH; }
+float PanelHeight() { return g_page == kPageDirt ? 468.0f : kH; }
 bool g_compact = false;
 int g_requestedPage = -1; // SetPanelPage: kept until that page is drawn
 bool g_wasOpen = false;
@@ -1758,7 +1758,7 @@ void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Men
 // ---- DIRTY GLASS page (BINO QAP's additions): road dust, insects, the washer and the crack --------------------------------
 void PageDirt(Plugin& p, Edits& e, const Live&) {
     Config& c = p.MutableConfig();
-    if (BeginCard("##card.dirt.glass", 0, 0, 368, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
+    if (BeginCard("##card.dirt.glass", 0, 0, 396, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
         BoolRow(e, c, &C::dirtEnabled);
         if (c.dirtEnabled) {
             FloatRow(e, c, &C::dirtAmount);
@@ -1769,6 +1769,7 @@ void PageDirt(Plugin& p, Edits& e, const Live&) {
             BoolRow(e, c, &C::washerWipes);
             BoolRow(e, c, &C::washerSound);
             if (c.washerSound) FloatRow(e, c, &C::washerVolume);
+            FloatRow(e, c, &C::washerSpray);
             if (Button2(Tr("Sujar agora", "Dirty it now"), 140)) p.SoilGlass();
         }
     }

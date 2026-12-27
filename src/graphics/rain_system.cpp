@@ -18851,7 +18851,7 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
                                  strength, bugs ? static_cast<float>(dirt.Bugs()) : 0.0f);
                 k.dirt2 = float4(static_cast<float>(dirt.WashedBugs()), static_cast<float>(crack.Seed()), static_cast<float>(dirt.EarlierBugs()), 0.0f);
                 k.washBugs = float4(static_cast<float>(dirt.BugsCleaned()), static_cast<float>(dirt.BugsCleanedEarlier()),
-                                    static_cast<float>(dirt.BugSeed() % 1000u), 0.0f);
+                                    static_cast<float>(dirt.BugSeed() % 1000u), cfg.washerSpray);
                 // the washer's blades: the game's own where they are read, else the model's arms
                 if (dirt.WashTime() >= 0.0 && time - dirt.WashTime() < 9.0) {
                     Vec2 e0[4], e1[4];

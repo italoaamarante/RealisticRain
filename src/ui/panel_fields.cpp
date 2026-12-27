@@ -134,6 +134,8 @@ constexpr FloatField kFloats[] = {
      false, kPageClimate},
     {"Dirt", "Volume", &C::washerVolume, 0.0f, 1.0f, 0.01f, "%.2f", "", "Volume do borrifador", nullptr,
      "Volume do som da bomba e do spray. Em 0, silencioso.", false, kPageDirt},
+    {"Dirt", "Spray", &C::washerSpray, 0.2f, 1.5f, 0.05f, "%.2f", "×", "Força do jato", nullptr,
+     "Quanto o jato de água aparece no vidro. Menor: névoa mais leve.", false, kPageDirt},
     {"Dirt", "Amount", &C::dirtAmount, 0.25f, 3.0f, 0.05f, "%.2f", "×", "Quanto suja", nullptr,
      "Com que rapidez a poeira se acumula no para-brisa enquanto você roda. Em 1, começa a aparecer depois de uns 20 km.", false, kPageDirt},
 };
@@ -376,6 +378,7 @@ constexpr TextEn kFloatsEn[] = {
     {"Climate", "AcVolume", "Air volume", nullptr,
      "Volume of the sound of air coming out of the vents. The default is very discreet, well below the engine sound. At 0 it is silent."},
     {"Dirt", "Volume", "Washer volume", nullptr, "Volume of the pump and spray sound. At 0 it is silent."},
+    {"Dirt", "Spray", "Jet strength", nullptr, "How strongly the washer's jet shows on the glass. Lower: a lighter mist."},
     {"Dirt", "Amount", "How much dirt", nullptr, "How fast dust settles on the windshield as you drive. At 1 it starts to show after about 20 km."},
 };
 

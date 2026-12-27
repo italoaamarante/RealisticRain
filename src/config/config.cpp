@@ -269,6 +269,7 @@ const std::vector<Field>& Schema() {
         f.push_back(HotkeyField("Dirt", "WiperKey", "The key the game has on the wipers (ETS2: P)", &C::wiperKey));
         f.push_back(BoolField("Dirt", "Sound", "The washer is heard: the pump and the spray", &C::washerSound));
         f.push_back(FloatField("Dirt", "Volume", "Volume of the washer's sound", &C::washerVolume, 0.0f, 1.0f));
+        f.push_back(FloatField("Dirt", "Spray", "How strongly the washer's jets show", &C::washerSpray, 0.2f, 1.5f));
         // Climate
         f.push_back(BoolField("Climate", "InteriorFog", "The inside of the glass fogs up in rain until the air conditioning (the plugin's own, ALT+C) clears it; off: no fog and no air conditioning", &C::interiorFog));
         f.push_back(FloatField("Climate", "FogStrength", "How thick the fog on the inside of the glass gets", &C::fogStrength, 0.0f, 2.0f));
