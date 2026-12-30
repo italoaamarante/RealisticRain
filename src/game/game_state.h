@@ -44,6 +44,7 @@ struct TelemetrySnapshot {
     float dashboardBacklight = 0.0f;
     // Wear of the cabin as the game keeps it, 0 (new or repaired) .. 1: its wipers and glass are the cabin's (rain_system).
     float wearCabin = 0.0f;
+    float fuel = 0.0f; // litres in the tank
     // What the wheels stand on (the game's substance index per wheel) and whether most of them are on dirt, gravel, sand or grass.
     std::uint32_t wheelSubstance[4] = {};
     bool onLooseGround = false;

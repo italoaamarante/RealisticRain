@@ -21,6 +21,13 @@ inline int WashesNeeded(double bugs) {
     return 3 + static_cast<int>((t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t) * 4.0 + 0.5);
 }
 
+// Bird droppings: metres driven, or seconds parked in the dry, from a clean glass to the most of them.
+inline constexpr double kBirdFullMetres = 150000.0;
+inline constexpr double kBirdFullParkedS = 3600.0;
+inline constexpr int kBirdWashes = 3;
+// Presses of the washer a full reservoir holds.
+inline constexpr int kWasherTank = 40;
+
 // How many times faster the dust settles with the wheels on loose ground, at speed (m/s).
 inline double LooseGroundBoost(bool loose, double speed) {
     const double s = speed < 0.0 ? -speed : speed;
@@ -32,6 +39,19 @@ public:
     // dt s, speed m/s (either sign), rain 0..1, amount: the setting's multiplier (0: no more dust settles).
     // boost: LooseGroundBoost; night: more insects about.
     void Step(double dt, double speed, double rain, double amount, double boost = 1.0, bool night = false);
+    double Birds() const { return birds_; }                 // 0..1
+    double WashedBirds() const { return washedBirds_; }
+    double EarlierBirds() const { return earlierBirds_; }
+    double BirdsCleaned() const { return BirdShare(birdWashes_); }
+    double BirdsCleanedEarlier() const { return BirdShare(birdWashes_ - 1); }
+    unsigned BirdSeed() const { return birdSeed_; }
+    int Water() const { return water_; } // presses left in the washer's reservoir
+    void Refill() { water_ = kWasherTank; }
+    bool UseWater() {
+        if (water_ <= 0) return false;
+        --water_;
+        return true;
+    }
     // The washer's key. `now`: the simulation's clock (the wipe record's). `wiped`: a blade has wiped since the press before.
     void Wash(double now, bool wiped);
     void Clear();
@@ -42,6 +62,7 @@ public:
         seed_ = seed;
         level_ = 1.0;
         bugs_ = 1.0;
+        birds_ = 1.0;
     }
 
     double Level() const { return level_; }                 // 0..1
@@ -68,6 +89,20 @@ private:
     unsigned seed_ = 0u;
     bool wiped_ = false;
     double sinceWash_ = 0.0;
+    double birds_ = 0.0, washedBirds_ = 0.0, earlierBirds_ = 0.0;
+    int birdWashes_ = 0;
+    unsigned birdSeed_ = 0u;
+    int water_ = kWasherTank;
+
+    static double BirdShare(int washes) {
+        return washes <= 0 ? 0.0 : washes >= kBirdWashes ? 1.0 : static_cast<double>(washes) / kBirdWashes;
+    }
+    void NewBirds() {
+        birds_ = birds_ > washedBirds_ ? birds_ - washedBirds_ : 0.0;
+        washedBirds_ = earlierBirds_ = 0.0;
+        birdWashes_ = 0;
+        ++birdSeed_;
+    }
 
     double Share(int washes) const {
         if (washes <= 0) return 0.0;

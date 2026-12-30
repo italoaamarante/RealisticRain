@@ -4416,21 +4416,59 @@ float CrackRay(float2 d, float a, float len, float wander, float px, uint salt) 
     return saturate((max(0.0008f, 0.55f * px) - off) / px + 0.5f) * fade;
 }
 
-// The crack's lines and the chip at their centre, at d from the knock.
+// The crack's lines and the chip at their centre, at d from the knock: long rays with side branches, broken rings between
+// them (the spider's web) and the crushed glass at the centre.
 float CrackCover(float2 d, float px, uint seed) {
     float cover = 0.0f;
-    [loop] for (uint k = 0u; k < 9u; ++k) {
+    const float len = length(d);
+    [loop] for (uint k = 0u; k < 11u; ++k) {
         const int2 c = int2((int)k, (int)seed);
-        cover = max(cover, CrackRay(d, (float)k * 0.72f + 0.4f * DirtHash(c, 71u), 0.045f + 0.11f * DirtHash(c, 73u), 0.014f, px, k + seed));
+        const float a = (float)k * 0.571f + 0.35f * DirtHash(c, 71u);
+        const float reach = 0.040f + 0.13f * DirtHash(c, 73u) * DirtHash(c, 74u);
+        cover = max(cover, CrackRay(d, a, reach, 0.016f, px, k + seed));
+        if (DirtHash(c, 75u) < 0.55f) {
+            const float2 from = float2(cos(a), sin(a)) * reach * (0.35f + 0.3f * DirtHash(c, 76u));
+            const float fork = a + (DirtHash(c, 78u) < 0.5f ? -0.75f : 0.75f);
+            cover = max(cover, 0.75f * CrackRay(d - from, fork, reach * 0.55f, 0.012f, px, k + seed + 31u));
+        }
     }
     cover = max(cover, CrackRay(d, 3.25f + 0.25f * DirtHash(int2((int)seed, 1), 79u), 0.60f, 0.06f, px, seed + 11u));
     cover = max(cover, CrackRay(d, -0.15f - 0.30f * DirtHash(int2((int)seed, 2), 79u), 0.32f, 0.04f, px, seed + 17u));
-    const float len = length(d);
     const float turn = atan2(d.y, d.x + 1e-6f);
-    const float arcs = step(0.45f, DirtNoise(float2(turn * 4.0f + 20.0f, (float)seed)));
-    cover = max(cover, 0.6f * arcs * saturate((0.6f * px - abs(len - 0.023f)) / px + 0.5f));
-    cover = max(cover, 0.5f * arcs * saturate((0.6f * px - abs(len - 0.046f)) / px + 0.5f));
-    return max(cover, saturate((0.008f * (0.6f + 0.8f * DirtNoise(float2(turn * 3.0f + 9.0f, 0.5f))) - len) / px + 0.5f));
+    const float sector = floor((turn + 3.14159f) * 1.75f);
+    [loop] for (uint ring = 0u; ring < 4u; ++ring) {
+        const float2 key = float2(sector * 1.7f + (float)ring * 9.0f, (float)seed);
+        const float radius = 0.014f + 0.013f * (float)ring + 0.008f * DirtNoise(key + 0.5f);
+        if (DirtNoise(key * 3.1f) > 0.40f)
+            cover = max(cover, (0.70f - 0.12f * (float)ring) * saturate((0.55f * px - abs(len - radius)) / px + 0.5f));
+    }
+    const float crushed = saturate((0.009f * (0.5f + DirtNoise(float2(turn * 5.0f + 9.0f, 0.5f))) - len) / px + 0.5f);
+    return max(cover, crushed * (0.55f + 0.45f * DirtNoise(d * 900.0f)));
+}
+
+// The side windows' dust: the windshield's veil and specks, a little lighter; no blade ever takes it off them.
+float4 SideDirt(float2 g, float2 uv, float z) {
+    const float px = max(z * 2.0f * FovTan().y * K.screen.w, 1e-5f);
+    const float light = Luma(g_clean.SampleLevel(g_linear, uv, 7.0f).rgb) + 0.015f;
+    float3 colour = float3(0.0f, 0.0f, 0.0f);
+    float alpha = 0.0f;
+    const float level = K.dirt0.x;
+    const float veil = 0.65f * DirtNoise(g * 7.0f + 31.0f) + 0.35f * DirtNoise(g * 29.0f + 5.0f);
+    DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.05f + 0.15f * veil)));
+    const float cell = 0.04f;
+    const int2 c = int2(floor(g / cell));
+    if (DirtHash(c, 311u) < level * 0.22f) {
+        const float2 at = (float2(c) + 0.25f + 0.5f * float2(DirtHash(c, 313u), DirtHash(c, 317u))) * cell;
+        const float r = 0.0035f * (0.5f + DirtHash(c, 331u));
+        const float seen = max(r, 1.5f * px);
+        DirtOver(colour, alpha, float3(0.42f, 0.34f, 0.22f) * light, 0.30f * saturate((seen - length(g - at)) / px + 0.5f) * (r * r) / (seen * seen));
+    }
+    if (alpha > 0.0f) {
+        const float strong = min(alpha * max(K.dirt1.z, 1.0f), 0.70f);
+        colour *= strong / alpha;
+        alpha = strong;
+    }
+    return float4(colour / max(alpha, 1e-4f), alpha);
 }
 
 float4 PSDirt(VSOut i) : SV_Target {
@@ -4446,7 +4484,12 @@ float4 PSDirt(VSOut i) : SV_Target {
         z = gi.y > 0.0f ? 1.0f / gi.y : 1e9f;
         if (!(z < kMaxCabinGlass) || DitheredGlass(duv)) discard;
         if (K.view.w > 0.5f) {
-            if (NearestPane(ndc, z, CoverGlass(duv, z), 1) != 0) discard;
+            const int pane = NearestPane(ndc, z, CoverGlass(duv, z), 1);
+            if (pane == 1 || pane == 2) {
+                if (K.birds.w < 0.5f) discard;
+                return SideDirt(PaneCoords(pane, ToModel(float3(ndc.x * FovTan().x, ndc.y * FovTan().y, 1.0f) * z)), i.uv, z);
+            }
+            if (pane != 0) discard;
             if (BeyondWindshieldFrame(i.uv, ndc, z)) discard;
         }
         const float3 p = ToModel(float3(ndc.x * FovTan().x, ndc.y * FovTan().y, 1.0f) * z);
@@ -4598,6 +4641,53 @@ float4 PSDirt(VSOut i) : SV_Target {
         }
     }
 
+    // Bird droppings: a chalky splash with a dark heart, fingers around it and a run down the glass. A washing softens and
+    // smears them; the third takes them off.
+    if (K.birds.x > 0.02f || K.birds.y > 0.02f) {
+        const float cell = 0.30f;
+        const int2 home = int2(floor(g / cell));
+        const uint seed = (uint)K.birdWash.z * 173u;
+        [loop] for (uint n = 0u; n < 9u; ++n) {
+            const int2 c = home + int2(int(n % 3u), int(n / 3u)) - 1;
+            const float pick = DirtHash(c, 401u + seed) / 0.22f;
+            if (pick >= K.birds.x) continue;
+            float off = 0.0f;
+            if (washedHere && pick < K.birds.y) off = K.birdWash.x;
+            else if (washedEarlier && !washedHere && pick < K.birds.z) off = K.birdWash.y;
+            if (off >= 0.999f) continue;
+            const float2 at = (float2(c) + 0.3f + 0.4f * float2(DirtHash(c, 403u + seed), DirtHash(c, 409u + seed))) * cell;
+            const float own = DirtHash(c, 419u + seed);
+            const float R = 0.011f + 0.014f * DirtHash(c, 421u + seed);
+            const float2 d = g - at;
+            if (abs(d.x) > 4.0f * R || d.y > 4.0f * R || d.y < -9.0f * R) continue;
+            const float left = saturate(1.0f - off);
+            const float len = length(d);
+            const float turn = atan2(d.y, d.x + 1e-6f);
+            const float blob = R * (0.55f + 0.9f * DirtNoise(float2(turn * 2.4f + 9.0f, own * 40.0f)));
+            float splat = saturate((blob - len) / max(px, 0.0006f) + 0.5f);
+            const float ray = DirtNoise(float2(turn * 8.0f + 20.0f, own * 17.0f));
+            if (ray > 0.66f) splat = max(splat, saturate((R * (1.0f + 6.0f * (ray - 0.66f)) - len) / max(px, 0.0006f) + 0.5f));
+            const float runLen = R * (3.0f + 5.0f * own);
+            const float down = -d.y / runLen;
+            if (down > 0.0f && down < 1.0f) {
+                const float wob = (DirtNoise(float2(d.y * 90.0f, own * 7.0f)) - 0.5f) * 0.5f * R;
+                const float wide = R * (0.34f - 0.20f * down) + (down > 0.85f ? R * 0.14f : 0.0f);
+                splat = max(splat, 0.9f * saturate((wide - abs(d.x - wob)) / max(px, 0.0006f) + 0.5f));
+            }
+            const float grain = 0.75f + 0.5f * DirtNoise(g * 520.0f);
+            const float3 white = float3(0.82f, 0.83f, 0.76f) * saturate(light * 2.2f + 0.14f);
+            const float thick = off > 0.0f ? 0.6f * left : 1.0f;
+            DirtOver(colour, alpha, white, saturate(0.92f * splat * grain * thick));
+            const float heart = saturate((R * (0.30f + 0.45f * DirtNoise(float2(turn * 3.0f, own * 90.0f))) - length(d - float2(0.15f, -0.1f) * R)) / max(px, 0.0006f) + 0.5f);
+            DirtOver(colour, alpha, float3(0.07f, 0.075f, 0.04f) * saturate(light * 3.0f + 0.2f), 0.85f * heart * thick);
+            if (off > 0.0f) {
+                const float2 e = float2(d.x / (R * (2.0f + 4.0f * off)), d.y / (1.1f * R));
+                const float spread = saturate(1.0f - dot(e, e)) * saturate(DirtNoise(float2(d.y / (0.16f * R) + own * 50.0f, d.x * 30.0f)) * 1.8f - 0.3f);
+                DirtOver(colour, alpha, white, saturate(0.70f * spread * left));
+            }
+        }
+    }
+
     // The washer (from the glass's foot or from the blades): a fine spray that wets the glass, water the blades push along and
     // water running down the glass's sides. A blade takes the water off; while the spray still squirts, it wets again behind it.
     if (washAt >= 0.0f && now - washAt < 9.0f) {
@@ -4652,7 +4742,30 @@ float4 PSDirt(VSOut i) : SV_Target {
         [loop] for (uint n = 0u; n < 2u; ++n) {
             const float nx = (n == 0u ? -0.22f : 0.22f) * K.glass.x;
             const float u = (g.x - nx) / (0.008f + spread * max(g.y, 0.0f));
-            cover = max(cover, saturate((1.0f - u * u) * 1.8f) * saturate((top - g.y) / 0.18f) * saturate(g.y / 0.05f));
+            // (narrow while it climbs, opening into a fan from a third of the way up)
+            const float wide = 0.010f + spread * max(g.y - 0.30f * K.glass.y, 0.0f);
+            const float v = (g.x - nx) / wide;
+            cover = max(cover, saturate((1.0f - v * v) * 1.8f) * saturate((top - g.y) / 0.18f) * saturate(g.y / 0.05f));
+        }
+        // the two thin streams of each nozzle, climbing and breaking into drops and foam where they open
+        float stream = 0.0f, foam = 0.0f;
+        if (!fromBlades && t < 1.5f) {
+            const float front = min(speed * 1.6f * t, 0.62f * K.glass.y);
+            const float tail = max(speed * 1.6f * (t - 1.15f), 0.0f);
+            if (g.y < front && g.y > tail) {
+                [loop] for (uint n = 0u; n < 4u; ++n) {
+                    const float nx = (n < 2u ? -0.22f : 0.22f) * K.glass.x;
+                    const float side = (n & 1u) != 0u ? 1.0f : -1.0f;
+                    const float wob = (DirtNoise(float2(g.y * 30.0f - t * 40.0f, (float)n * 9.0f)) - 0.5f) * 0.006f;
+                    const float x = nx + side * (0.006f + 0.10f * g.y * g.y / max(K.glass.y, 0.1f) * 1.6f) + wob;
+                    const float wide = 0.0022f + 0.010f * saturate(g.y / (0.62f * K.glass.y));
+                    const float body = saturate((wide - abs(g.x - x)) / max(px, 0.0006f) + 0.5f);
+                    const float broken = saturate(DirtNoise(float2(g.y * 70.0f - t * 130.0f, (float)n * 3.0f + g.x * 120.0f)) * 1.9f - 0.25f);
+                    stream = max(stream, body * lerp(1.0f, broken, saturate(g.y / (0.35f * K.glass.y))));
+                    const float2 away = float2((g.x - x) / (0.045f), (g.y - front) / 0.05f);
+                    if (DirtNoise(g * 260.0f + t * 9.0f) > 0.62f) foam = max(foam, saturate(1.0f - dot(away, away)));
+                }
+            }
         }
         float wet = 0.0f;
         if (fromBlades) {
@@ -4665,6 +4778,10 @@ float4 PSDirt(VSOut i) : SV_Target {
                   saturate(1.0f - (now - landed - 5.0f) / 2.0f);
         }
         wet = max(wet, push);
+        if (stream + foam > 0.01f) {
+            const float power = saturate(K.washBugs.w) * saturate((1.5f - t) / 0.3f);
+            DirtOver(colour, alpha, float3(0.85f, 0.92f, 1.0f) * saturate(light * 1.6f + 0.30f), saturate(0.75f * stream * power + 0.45f * foam * power));
+        }
         // the wet glass itself: barely there (a faint softening, no warping and no white patches - the water is seen in its drops),
         // and the thin ridge the blades push along
         if (wet > 0.01f) {

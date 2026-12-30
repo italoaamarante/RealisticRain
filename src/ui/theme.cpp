@@ -1,5 +1,7 @@
 #include "ui/theme.h"
 
+#include "ui/fredoka.h"
+
 #include <windows.h>
 
 #include <algorithm>
@@ -217,26 +219,32 @@ FontSet BuildSet(ImFontAtlas* atlas, FontFile& segoe, FontFile& semibold, FontFi
         for (FontFile* f : cjk)
             if (f->data) AddSource(atlas, *f, size, true);
     };
-    // UI: Segoe UI (tabular figures, the whole Latin-1 range, Latin Extended-A and Cyrillic).
-    set.ui = AddSource(atlas, segoe, 16.0f, false);
+    // BINO QAP: the channel's font (Fredoka, built in) for the texts and titles; Segoe UI fills what it lacks.
+    auto fredoka = [&](const unsigned char* data, int size) {
+        ImFontConfig cfg;
+        cfg.FontDataOwnedByAtlas = false;
+        cfg.SizePixels = 16.0f;
+        ImFont* font = atlas->AddFontFromMemoryTTF(const_cast<unsigned char*>(data), size, 16.0f, &cfg);
+        if (font) AddSource(atlas, segoe, 16.0f, true);
+        return font;
+    };
+    set.ui = fredoka(kFredoka400, static_cast<int>(sizeof(kFredoka400)));
+    if (!set.ui) set.ui = AddSource(atlas, segoe, 16.0f, false);
     if (!set.ui) {
         ImFontConfig cfg;
         cfg.SizePixels = 16.0f;
         set.ui = atlas->AddFontDefaultVector(&cfg);
     }
     addCjk(16.0f);
-    set.uiSemibold = AddSource(atlas, semibold, 16.0f, false);
+    set.uiSemibold = fredoka(kFredoka700, static_cast<int>(sizeof(kFredoka700)));
+    if (!set.uiSemibold) set.uiSemibold = AddSource(atlas, semibold, 16.0f, false);
     if (set.uiSemibold)
         addCjk(16.0f);
     else
         set.uiSemibold = set.ui;
 
-    // Display: Bahnschrift (DIN), Segoe UI supplies what it lacks.
-    set.display = AddSource(atlas, bahn, 16.0f, false);
-    if (set.display) {
-        AddSource(atlas, segoe, 16.0f, true);
-        addCjk(16.0f);
-    }
+    set.display = fredoka(kFredoka700, static_cast<int>(sizeof(kFredoka700)));
+    if (set.display) addCjk(16.0f);
 
     // Num: Bahnschrift's digits at a fixed advance (its figures are proportional), then the rest of Bahnschrift, then
     // Segoe UI. 0.57 em = the widest digit ("4"), so the digits never overlap.

@@ -112,6 +112,8 @@ public:
     const std::filesystem::path& LastReport() const { return lastReport_; }
     void RequestFrameCapture(int frames);
     void SoilGlass();
+    void RefillWasher();
+    int WasherWater() const;
     void SetDrawSkip(int pass, int first, int count) { tracker_.SetDrawSkip(pass, first, count); }
     void SetRainProbe(int frames) { tracker_.SetRainProbe(frames); }
     void ApplyWeatherPreset(WeatherPreset preset);

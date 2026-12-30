@@ -70,7 +70,7 @@ struct Live {
 // Session state (the panel keeps nothing on disk besides the .cfg).
 int g_page = kPageRain;
 // The dirty glass page holds one tall card: the panel is taller there.
-float PanelHeight() { return g_page == kPageDirt ? 468.0f : kH; }
+float PanelHeight() { return g_page == kPageDirt ? 590.0f : kH; }
 bool g_compact = false;
 int g_requestedPage = -1; // SetPanelPage: kept until that page is drawn
 bool g_wasOpen = false;
@@ -1758,19 +1758,23 @@ void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Men
 // ---- DIRTY GLASS page (BINO QAP's additions): road dust, insects, the washer and the crack --------------------------------
 void PageDirt(Plugin& p, Edits& e, const Live&) {
     Config& c = p.MutableConfig();
-    if (BeginCard("##card.dirt.glass", 0, 0, 396, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
+    if (BeginCard("##card.dirt.glass", 0, 0, 518, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
         BoolRow(e, c, &C::dirtEnabled);
         if (c.dirtEnabled) {
             FloatRow(e, c, &C::dirtAmount);
             EnumRow(e, c, FindEnum("Dirt", "Strength"));
             BoolRow(e, c, &C::dirtInsects);
+            BoolRow(e, c, &C::dirtBirds);
+            BoolRow(e, c, &C::dirtSideWindows);
             BoolRow(e, c, &C::dirtRoad);
+            BoolRow(e, c, &C::washerTank);
             HotkeyRow(p, Plugin::HotkeyTarget::Washer);
             BoolRow(e, c, &C::washerWipes);
             BoolRow(e, c, &C::washerSound);
             if (c.washerSound) FloatRow(e, c, &C::washerVolume);
             FloatRow(e, c, &C::washerSpray);
             if (Button2(Tr("Sujar agora", "Dirty it now"), 140)) p.SoilGlass();
+            if (c.washerTank && Button2(Tr("Encher água", "Refill water"), 140)) p.RefillWasher();
         }
     }
     EndCard();
@@ -1780,11 +1784,14 @@ void PageDirt(Plugin& p, Edits& e, const Live&) {
     }
     EndCard();
 
-    if (BeginCard("##card.dirt.credit", kCol2, 84, 74, Tr("ESTA VERSÃO", "THIS VERSION"))) {
+    if (BeginCard("##card.dirt.credit", kCol2, 84, 100, Tr("ESTA VERSÃO", "THIS VERSION"))) {
         const ImVec2 o = RowBegin();
         bool hov = false;
         Label(o, Tr("Modificações por BINO QAP", "Changes by BINO QAP"), false, false, hov);
         RowEnd(o);
+        const ImVec2 o2 = RowBegin();
+        Label(o2, "Base: Realistic Rain (Lohran016), GPL-3.0", false, false, hov);
+        RowEnd(o2);
     }
     EndCard();
 }
@@ -2974,8 +2981,8 @@ void DrawBrand(ImDrawList* dl, const Live& L, float centerY) {
     dl->AddCircleFilled(P(11, 17), Px(1.5f), Cl(pal::kText));
     DropShape(dl, P(5.5f, 9), Px(3.4f), Px(6), L.rain.chip == Chip::Off ? pal::kStrong : L.rain.color);
     const float y = At(0, centerY).y - FontPx(FontRole::Display, 17) * 0.5f;
-    Txt(dl, ImVec2(At(46, 0).x, y), FontRole::Display, 17, pal::kText2, "REALISTIC");
-    Txt(dl, ImVec2(At(46, 0).x + TextSize(FontRole::Display, 17, "REALISTIC ").x, y), FontRole::Display, 17, pal::kText, "RAIN");
+    Txt(dl, ImVec2(At(46, 0).x, y), FontRole::Display, 17, pal::kFill, "BINO");
+    Txt(dl, ImVec2(At(46, 0).x + TextSize(FontRole::Display, 17, "BINO ").x, y), FontRole::Display, 17, pal::kText, "CHUVA");
 }
 
 bool IconButton(const char* id, ImVec2 pos, bool danger) {
@@ -3298,8 +3305,8 @@ bool DrawLanguageChooser(Plugin& p, Edits& e) {
     Config& c = p.MutableConfig();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float cx = kChooserW * 0.5f;
-    Txt(dl, At(24, 22), FontRole::Display, 17, pal::kText2, "REALISTIC");
-    Txt(dl, At(24, 22) + ImVec2(TextSize(FontRole::Display, 17, "REALISTIC ").x, 0), FontRole::Display, 17, pal::kText, "RAIN");
+    Txt(dl, At(24, 22), FontRole::Display, 17, pal::kFill, "BINO");
+    Txt(dl, At(24, 22) + ImVec2(TextSize(FontRole::Display, 17, "BINO ").x, 0), FontRole::Display, 17, pal::kText, "CHUVA");
     TxtCentered(dl, At(cx, 70), FontRole::UISemibold, 17, pal::kText, Tr("Escolha o idioma do painel", "Choose the panel language"));
     ImGui::SetCursorScreenPos(At(cx - 180, 94));
     Lang picked = g_chooserLang;

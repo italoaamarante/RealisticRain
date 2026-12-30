@@ -164,6 +164,7 @@ bool Telemetry::Init(std::uint32_t apiVersion, const scs_telemetry_init_params_v
     ch(SCS_TELEMETRY_TRUCK_CHANNEL_engine_enabled, SCS_VALUE_TYPE_bool, StoreBool, &w.engineEnabled);
     ch(SCS_TELEMETRY_TRUCK_CHANNEL_dashboard_backlight, SCS_VALUE_TYPE_float, StoreFloat, &w.dashboardBacklight);
     ch(SCS_TELEMETRY_TRUCK_CHANNEL_wear_cabin, SCS_VALUE_TYPE_float, StoreFloat, &w.wearCabin);
+    ch(SCS_TELEMETRY_TRUCK_CHANNEL_fuel, SCS_VALUE_TYPE_float, StoreFloat, &w.fuel);
     for (scs_u32_t wheel = 0; wheel < 4; ++wheel) // (a truck has at least four; a missing one reads as road)
         params->register_for_channel(SCS_TELEMETRY_TRUCK_CHANNEL_wheel_substance, wheel, SCS_VALUE_TYPE_u32, SCS_TELEMETRY_CHANNEL_FLAG_no_value,
                                      StoreU32, &w.wheelSubstance[wheel]);

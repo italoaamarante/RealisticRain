@@ -14,32 +14,32 @@ constexpr ImU32 Hex(unsigned rgb, unsigned alpha = 255) {
 }
 
 namespace pal {
-constexpr ImU32 kWindow = Hex(0x0D1015);     // window background (drawn at 0.96)
-constexpr ImU32 kRailTop = Hex(0x11151B);    // AO VIVO rail, vertical gradient
-constexpr ImU32 kRailBottom = Hex(0x0F1318);
-constexpr ImU32 kCard = Hex(0x151A21);
-constexpr ImU32 kControl = Hex(0x1C232C);    // segmented controls, pills, buttons, fields, tiles
-constexpr ImU32 kHover = Hex(0x242C37);
-constexpr ImU32 kActive = Hex(0x2C3643);
-constexpr ImU32 kPopup = Hex(0x1A2029);      // tooltips, popups (drawn at 0.98)
-constexpr ImU32 kChipGray = Hex(0x232A32);
-constexpr ImU32 kDivider = Hex(0x232A33);
-constexpr ImU32 kLineCard = Hex(0x262E38);
-constexpr ImU32 kLineWindow = Hex(0x3E4957);
-constexpr ImU32 kTrack = Hex(0x384350);      // empty slider track, bars, unlit gauge zones
-constexpr ImU32 kStrong = Hex(0x46515F);     // ticks, unlit lamp, border of an off switch
-constexpr ImU32 kScrollHover = Hex(0x4A5666);
-constexpr ImU32 kSwitchHoverBorder = Hex(0x5A6676);
-constexpr ImU32 kKeyShadow = Hex(0x0A0C10);
-constexpr ImU32 kText = Hex(0xE9EEF3);       // labels, values
-constexpr ImU32 kText2 = Hex(0xA3AFBD);      // card titles, state phrases, idle tabs
-constexpr ImU32 kText3 = Hex(0x7D8A99);      // units, hints, "no effect now" labels (>= 4.5:1 on every surface)
-constexpr ImU32 kOnLight = Hex(0x0D1015);    // text on a light, cyan or amber fill
+constexpr ImU32 kWindow = Hex(0x140F26);     // window background (drawn at 0.96)
+constexpr ImU32 kRailTop = Hex(0x1A1331);    // AO VIVO rail, vertical gradient
+constexpr ImU32 kRailBottom = Hex(0x171029);
+constexpr ImU32 kCard = Hex(0x1C1535);
+constexpr ImU32 kControl = Hex(0x271E47);    // segmented controls, pills, buttons, fields, tiles
+constexpr ImU32 kHover = Hex(0x33285A);
+constexpr ImU32 kActive = Hex(0x40326E);
+constexpr ImU32 kPopup = Hex(0x221A3F);      // tooltips, popups (drawn at 0.98)
+constexpr ImU32 kChipGray = Hex(0x2D2450);
+constexpr ImU32 kDivider = Hex(0x2F2553);
+constexpr ImU32 kLineCard = Hex(0x362B5F);
+constexpr ImU32 kLineWindow = Hex(0x6A4BB5);
+constexpr ImU32 kTrack = Hex(0x45386F);      // empty slider track, bars, unlit gauge zones
+constexpr ImU32 kStrong = Hex(0x574892);     // ticks, unlit lamp, border of an off switch
+constexpr ImU32 kScrollHover = Hex(0x5B4A97);
+constexpr ImU32 kSwitchHoverBorder = Hex(0x8A6FE0);
+constexpr ImU32 kKeyShadow = Hex(0x0C0916);
+constexpr ImU32 kText = Hex(0xF4F0FF);       // labels, values
+constexpr ImU32 kText2 = Hex(0xC9B8FF);      // card titles, state phrases, idle tabs
+constexpr ImU32 kText3 = Hex(0x9B8DC6);      // units, hints, "no effect now" labels (>= 4.5:1 on every surface)
+constexpr ImU32 kOnLight = Hex(0x140F26);    // text on a light, cyan or amber fill
 constexpr ImU32 kAuto = Hex(0x35CBE6);       // AUTO: follows the game
 constexpr ImU32 kManual = Hex(0xFFB020);     // MANUAL: only through the panel
 constexpr ImU32 kOk = Hex(0x4CD38A);
 constexpr ImU32 kFault = Hex(0xFF5D52);
-constexpr ImU32 kFill = Hex(0xE9EEF3);       // filled slider, switch on, chosen segment
+constexpr ImU32 kFill = Hex(0xFF3E9A);       // filled slider, switch on, chosen segment
 constexpr ImU32 kWhite = Hex(0xFFFFFF);
 constexpr ImU32 kBlack = Hex(0x000000);
 } // namespace pal

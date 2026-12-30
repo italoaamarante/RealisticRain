@@ -1093,6 +1093,12 @@ void SendScan(unsigned short scan, bool up) {
 }
 } // namespace
 
+void Plugin::RefillWasher() {
+    if (rain_) rain_->RefillWasher();
+}
+
+int Plugin::WasherWater() const { return rain_ ? rain_->WasherWater() : 0; }
+
 void Plugin::SoilGlass() {
     if (rain_) rain_->Soil();
 }
@@ -1177,6 +1183,10 @@ void Plugin::PollHotkey() {
         (config_.interiorFog && config_.washerHotkey == config_.acHotkey)) {
         washerHotkeyWasDown_ = false;
     } else if (HotkeyPressed(config_.washerHotkey, washerHotkeyWasDown_) && rain_) {
+        if (config_.washerTank && !rain_->UseWasherWater()) {
+            LogInfo("Washer: the reservoir is empty - refuel or use the panel's button");
+            return;
+        }
         rain_->Wash();
         if (config_.washerSound)
             washerSound_.Play(config_.washerNozzle == WasherNozzle::Blades ? 2.2 : 1.6, config_.washerVolume);

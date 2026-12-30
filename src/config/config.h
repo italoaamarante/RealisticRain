@@ -152,6 +152,9 @@ struct Config {
     bool dirtEnabled = true;
     DirtStrength dirtStrength = DirtStrength::Medium;
     bool dirtInsects = true;                 // insects that stick to the glass at speed
+    bool dirtBirds = true;                   // bird droppings land on the glass, parked or driving
+    bool dirtSideWindows = true;             // the side windows get the road dust too
+    bool washerTank = true;                  // the washer's water runs out; refuelling fills it
     bool dirtRoad = true;                    // dust settles much faster on dirt and gravel
     CrackMode crackMode = CrackMode::Off;    // cracked windshield (off by default: TM True Realism has its own)
     float dirtAmount = 1.0f;                      // how fast the dust settles (1: faint after about 20 km, full after 80 km)

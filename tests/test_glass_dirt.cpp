@@ -79,3 +79,23 @@ RR_TEST(GlassDirt_WashingWithoutWipersDoesNotCount) {
     for (int i = 0; i < 200; ++i) d.Step(0.1, 0.0, 0.0, 1.0);
     RR_CHECK(d.Bugs() == 1.0);
 }
+
+RR_TEST(GlassDirt_BirdDroppingsComeOffInThreeWashings) {
+    GlassDirt d;
+    for (int i = 0; i < 40000; ++i) d.Step(0.1, 0.0, 0.0, 1.0); // parked and dry
+    RR_CHECK(d.Birds() > 0.99 && d.Bugs() == 0.0);
+    double t = 100.0;
+    for (int i = 0; i < kBirdWashes; ++i, t += 20.0) {
+        d.Wash(t, true);
+        d.NoteWiper(true);
+    }
+    RR_CHECK(d.BirdsCleaned() == 1.0);
+}
+
+RR_TEST(GlassDirt_ReservoirRunsOutAndRefills) {
+    GlassDirt d;
+    for (int i = 0; i < kWasherTank; ++i) RR_CHECK(d.UseWater());
+    RR_CHECK(!d.UseWater() && d.Water() == 0);
+    d.Refill();
+    RR_CHECK(d.Water() == kWasherTank);
+}

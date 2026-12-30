@@ -464,6 +464,10 @@ public:
     void SetAirConditioning(bool on);
     // The windshield washer's key (src/simulation/glass_dirt.h).
     void Wash();
+    // The washer's reservoir: takes one press's water (false: empty), fills it, the presses left.
+    bool UseWasherWater();
+    void RefillWasher();
+    int WasherWater() const;
     // The panel's "dirty it now" button (to see the effect without driving for it).
     void Soil();
     bool AirConditioning() const;
