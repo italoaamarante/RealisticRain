@@ -1790,7 +1790,7 @@ void PageDirt(Plugin& p, Edits& e, const Live&) {
         Label(o, Tr("Modificações por BINO QAP", "Changes by BINO QAP"), false, false, hov);
         RowEnd(o);
         const ImVec2 o2 = RowBegin();
-        Label(o2, "Base: Realistic Rain (Lohran016), GPL-3.0", false, false, hov);
+        Txt(ImGui::GetWindowDrawList(), o2 + Px(0, 6), FontRole::UI, 11, pal::kText3, "base: Realistic Rain (Lohran016), GPL-3.0");
         RowEnd(o2);
     }
     EndCard();
@@ -3150,7 +3150,8 @@ void DrawTabs(Plugin& p, Edits& e, std::uint32_t defaultTabs) {
         const bool active = g_page == i;
         const bool defaulted = i < kDefaultTabCount && ((defaultTabs >> i) & 1u);
         if (hv && !active) dl->AddRectFilled(ImVec2(x, g_w0.y + Px(6)), ImVec2(x + w, g_w0.y + Px(kHeadH - 6)), Cl(pal::kWhite, 0.04f), Px(6));
-        const ImU32 col = defaulted ? (active || hv ? pal::kAuto : Mix(pal::kAuto, pal::kText2, 0.35f)) : (active || hv ? pal::kText : pal::kText2);
+        if (active) dl->AddRectFilled(ImVec2(x + Px(2), g_w0.y + Px(9)), ImVec2(x + w - Px(2), g_w0.y + Px(kHeadH - 9)), Cl(defaulted ? pal::kAuto : pal::kFill), Px(13));
+        const ImU32 col = active ? pal::kOnLight : defaulted ? (hv ? pal::kAuto : Mix(pal::kAuto, pal::kText2, 0.35f)) : (hv ? pal::kText : pal::kText2);
         Txt(dl, ImVec2(x + Px(pad), g_w0.y + Px(22) - FontPx(FontRole::Display, fs) * 0.5f), FontRole::Display, fs, col, label);
         if (!defaulted && CountChangedOnPage(p.MutableConfig(), i) > 0)
             dl->AddCircleFilled(ImVec2(x + w - Px(pad) + Px(4), g_w0.y + Px(15)), Px(2), Cl(pal::kText3));
@@ -3168,8 +3169,6 @@ void DrawTabs(Plugin& p, Edits& e, std::uint32_t defaultTabs) {
     g_tabsEndX = x + Px(8) + DefaultsButtonWidth();
     g_tabLineX = Approach(g_tabLineX, lineX, 0.08f);
     g_tabLineW = Approach(g_tabLineW, lineW, 0.08f);
-    const bool activeDefaulted = g_page < kDefaultTabCount && ((defaultTabs >> g_page) & 1u);
-    dl->AddRectFilled(ImVec2(g_tabLineX, g_w0.y + Px(41)), ImVec2(g_tabLineX + g_tabLineW, g_w0.y + Px(44)), Cl(activeDefaulted ? pal::kAuto : pal::kFill), Px(1.5f));
 
     if (BeginMenuPopup("##tabctx")) {
         Config& c = p.MutableConfig();
@@ -3615,7 +3614,7 @@ void DrawPanel(Plugin& p, bool panelOpen) {
             if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) g_offset = ImVec2(0, 0);
 
             // Light bar in the rain's colour.
-            dl->AddRectFilled(At(24, 0), At(1256, 2), Cl(L.rain.chip == Chip::Off ? pal::kStrong : L.rain.color), Px(1));
+            dl->AddRectFilledMultiColor(At(24, 0), At(1256, 3), Cl(pal::kFill), Cl(pal::kLineWindow), Cl(pal::kLineWindow), Cl(pal::kFill));
             DrawBrand(dl, L, g_compact ? 26.0f : 22.0f);
             dl->AddLine(At(196, 12), At(196, g_compact ? 40.0f : 32.0f), Cl(pal::kDivider), Thin());
 

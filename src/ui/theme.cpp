@@ -359,10 +359,10 @@ ImGuiStyle BaseStyle() {
     s.FramePadding = ImVec2(10, 5);
     s.ItemSpacing = ImVec2(8, 8);
     s.ItemInnerSpacing = ImVec2(6, 4);
-    s.WindowRounding = 12;
-    s.ChildRounding = 8;
-    s.FrameRounding = 6;
-    s.PopupRounding = 6;
+    s.WindowRounding = 22;
+    s.ChildRounding = 14;
+    s.FrameRounding = 12;
+    s.PopupRounding = 12;
     s.GrabRounding = 8;
     s.ScrollbarRounding = 3;
     s.ScrollbarSize = 6;
