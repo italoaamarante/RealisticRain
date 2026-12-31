@@ -243,7 +243,7 @@ FontSet BuildSet(ImFontAtlas* atlas, FontFile& segoe, FontFile& semibold, FontFi
     else
         set.uiSemibold = set.ui;
 
-    set.display = fredoka(kFredoka700, static_cast<int>(sizeof(kFredoka700)));
+    set.display = fredoka(kFredoka400, static_cast<int>(sizeof(kFredoka400))); // (BINO QAP: no bold, only the brand)
     if (set.display) addCjk(16.0f);
 
     // Num: Bahnschrift's digits at a fixed advance (its figures are proportional), then the rest of Bahnschrift, then
@@ -359,7 +359,7 @@ ImGuiStyle BaseStyle() {
     s.FramePadding = ImVec2(10, 5);
     s.ItemSpacing = ImVec2(8, 8);
     s.ItemInnerSpacing = ImVec2(6, 4);
-    s.WindowRounding = 22;
+    s.WindowRounding = 30;
     s.ChildRounding = 14;
     s.FrameRounding = 12;
     s.PopupRounding = 12;

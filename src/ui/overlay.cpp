@@ -217,7 +217,7 @@ void Overlay::Render(ID3D11RenderTargetView* target, UINT width, UINT height, co
 
     // The panel scales with the back buffer (the game runs full screen at its own resolution; Windows' DPI does not
     // matter): the style is built again from scratch when the scale changes - scaling a scaled style compounds.
-    const float scale = ComputePanelScale(dpiMultiplier_, static_cast<float>(width), static_cast<float>(height));
+    const float scale = 0.78f * ComputePanelScale(dpiMultiplier_, static_cast<float>(width), static_cast<float>(height)); // (BINO QAP: a compact panel)
     if (std::fabs(scale - appliedScale_) >= 0.005f) {
         ImGuiStyle style = BaseStyle();
         style.ScaleAllSizes(scale);

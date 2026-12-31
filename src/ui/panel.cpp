@@ -915,7 +915,7 @@ bool Button2(const char* label, float width = 0.0f) {
     ImGui::PushStyleColor(ImGuiCol_Border, ImGui::IsMouseHoveringRect(ImGui::GetCursorScreenPos(), ImGui::GetCursorScreenPos() + Px(width > 0 ? width : 120, 28))
                                                ? pal::kStrong
                                                : pal::kLineCard);
-    FontScope font(FontRole::UISemibold, 15);
+    FontScope font(FontRole::UI, 15);
     const bool pressed = ImGui::Button(label, ImVec2(width > 0.0f ? Px(width) : 0.0f, Px(28)));
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(2);
@@ -2927,13 +2927,13 @@ void DrawAvatar(ImDrawList* dl, ImVec2 at, float side) {
 
 void DrawBrand(ImDrawList* dl, const Live&, float centerY) {
     const bool small = centerY > 30.0f ? false : true;
-    const float side = small ? 36.0f : 56.0f, big = small ? 17.0f : 24.0f;
+    const float side = small ? 34.0f : 44.0f, big = small ? 15.0f : 18.0f;
     DrawAvatar(dl, At(14, centerY - side * 0.5f), Px(side));
     const float x = 14.0f + side + 10.0f;
     const ImVec2 o = At(x, small ? centerY - big * 0.55f : centerY - big);
-    Txt(dl, o, FontRole::Display, big, pal::kText, "BINO ");
-    Txt(dl, o + ImVec2(TextSize(FontRole::Display, big, "BINO ").x, 0), FontRole::Display, big, pal::kFill, "QAP");
-    if (!small) Txt(dl, At(x, centerY + 4.0f), FontRole::Display, 14, pal::kText2, "CHUVA");
+    Txt(dl, o, FontRole::UISemibold, big, pal::kText, "BINO ");
+    Txt(dl, o + ImVec2(TextSize(FontRole::UISemibold, big, "BINO ").x, 0), FontRole::UISemibold, big, pal::kFill, "QAP");
+    if (!small) Txt(dl, At(x, centerY + 4.0f), FontRole::UI, 12, pal::kText2, "CHUVA");
 }
 
 bool IconButton(const char* id, ImVec2 pos, bool danger) {
