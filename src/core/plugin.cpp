@@ -1105,8 +1105,25 @@ void Plugin::SoilGlass() {
 
 // The washer's wipers: the game's wiper key is pressed until the lever is on, a few passes go by, and it is pressed until the
 // telemetry says off again. Nothing when the driver already has them on.
+const game::GameKeys& Plugin::Keys() {
+    const unsigned long long now = GetTickCount64();
+    if (keysReadAt_ == 0 || now - keysReadAt_ > 4000) {
+        keysReadAt_ = now;
+        PWSTR docs = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &docs)))
+            keys_ = game::ReadGameKeys(std::filesystem::path(docs) / game::CurrentInfo().documentsFolder);
+        CoTaskMemFree(docs);
+    }
+    return keys_;
+}
+
 void Plugin::StartAutoWipe() {
     if (!config_.washerWipes) return;
+    // The game has no keyboard key on the wipers: pressing another would open something else (GFX's clipboard on P).
+    if (Keys().read && Keys().wiperVk == 0) {
+        LogInfo("Washer: the game has no keyboard key on the wipers - none is pressed");
+        return;
+    }
     const double now = WipeClock();
     if (wipeStage_ == 1 || wipeStage_ == 2) {
         wipeEnd_ = now + 4.5;
@@ -1139,7 +1156,8 @@ void Plugin::RunAutoWipe() {
     // (the washer's own ALT still held would make it ALT+P)
     if ((GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_SHIFT)) & 0x8000) return;
     auto tap = [&] {
-        wipeScan_ = static_cast<unsigned short>(MapVirtualKeyW(config_.wiperKey.vk, MAPVK_VK_TO_VSC));
+        const unsigned vk = keys_.wiperVk != 0 ? keys_.wiperVk : config_.wiperKey.vk;
+        wipeScan_ = static_cast<unsigned short>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
         if (wipeScan_ != 0) SendScan(wipeScan_, false);
         wipeRelease_ = now + 0.08;
     };

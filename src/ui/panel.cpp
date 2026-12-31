@@ -70,7 +70,7 @@ struct Live {
 // Session state (the panel keeps nothing on disk besides the .cfg).
 int g_page = kPageRain;
 // The dirty glass page holds one tall card: the panel is taller there.
-float PanelHeight() { return g_page == kPageDirt ? 590.0f : kH; }
+float PanelHeight() { return g_page == kPageDirt ? 654.0f : kH; }
 bool g_compact = false;
 int g_requestedPage = -1; // SetPanelPage: kept until that page is drawn
 bool g_wasOpen = false;
@@ -1181,56 +1181,6 @@ void ReadLive(Plugin& p, Live& L) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Live rail
 
-void DrawGauge(ImDrawList* dl, ImVec2 c, const Plugin& p, const Live& L) {
-    const RuntimeStats& s = p.Stats();
-    const Factor& f = L.rain;
-    const bool off = f.chip == Chip::Off;
-    const float R = Px(46), th = Px(6);
-    auto ang = [](double v) { return static_cast<float>((135.0 + 270.0 * std::clamp(v, 0.0, 1.0)) * IM_PI / 180.0); };
-    const double zones[] = {0.0, 0.2, 0.4, 0.62, 0.88, 1.0};
-    const float gap = 1.25f * IM_PI / 180.0f;
-    const double v = std::clamp(static_cast<double>(g_gauge), 0.0, 1.0);
-    const bool covered = s.coverFactor >= 0.5;
-    for (int z = 0; z < 5; ++z) {
-        const float a0 = ang(zones[z]) + gap, a1 = ang(zones[z + 1]) - gap;
-        dl->PathArcTo(c, R, a0, a1);
-        dl->PathStroke(Cl(pal::kTrack), th, ImDrawFlags_AALineEnds);
-        if (!off && v > zones[z]) {
-            const float al = std::min(a1, ang(v));
-            if (al > a0) {
-                dl->PathArcTo(c, R, a0, al);
-                dl->PathStroke(Cl(f.color, covered ? 0.35f : 1.0f), th, ImDrawFlags_AALineEnds);
-            }
-        }
-    }
-    for (double z : zones) {
-        const float a = ang(z);
-        const ImVec2 d(std::cos(a), std::sin(a));
-        dl->AddLine(c + d * (R + Px(5)), c + d * (R + Px(9)), Cl(pal::kStrong), Px(1.5f));
-    }
-    if (L.hasTarget && !off && std::fabs(L.target - v) > 0.015) {
-        const float a = ang(L.target);
-        const ImVec2 d(std::cos(a), std::sin(a)), n(-d.y, d.x);
-        dl->AddTriangleFilled(c + d * (R + Px(4)), c + d * (R + Px(11)) + n * Px(3.5f), c + d * (R + Px(11)) - n * Px(3.5f), Cl(f.color));
-    }
-    if (off) {
-        TxtCentered(dl, c + Px(0, -5), FontRole::Num, 30, pal::kText3, "\xE2\x80\x94");
-        return;
-    }
-    const char* num = Num(v, 2);
-    const ImVec2 ns = TextSize(FontRole::Num, 30, num);
-    Txt(dl, ImVec2(c.x - ns.x * 0.5f, c.y - Px(20)), FontRole::Num, 30, pal::kText, num);
-    const char* zone = covered ? Tr("COBERTO", "COVERED") : ZoneCaps(v);
-    // A zone name wider than the dial's inside (a long word in another language) shrinks to fit.
-    const float zoneW = TextSize(FontRole::Display, 11, zone).x;
-    const float zoneSize = zoneW > Px(72) ? 11.0f * Px(72) / zoneW : 11.0f;
-    const ImVec2 zs = TextSize(FontRole::Display, zoneSize, zone);
-    Txt(dl, ImVec2(c.x - zs.x * 0.5f, c.y + Px(12) + (Px(11) - Px(zoneSize)) * 0.5f), FontRole::Display, zoneSize, covered ? pal::kText : pal::kText2, zone);
-    char mm[32];
-    std::snprintf(mm, sizeof(mm), "%s %s", Num(s.rainRateMmH, 1), Tr("mm/h", "mm/h"));
-    const ImVec2 ms = TextSize(FontRole::Display, 12, mm);
-    Txt(dl, ImVec2(c.x - ms.x * 0.5f, c.y + Px(30)), FontRole::Display, 12, pal::kText3, mm);
-}
 
 struct Page {
     const char* id; // stable, for PanelPageId
@@ -1253,6 +1203,10 @@ const char* WaterFaultText(int reason) {
     }
 }
 
+// BINO QAP: a menu down the left side. The tabs left out (wind, wipers, schedule) keep their settings and go on working.
+constexpr int kMenu[] = {kPageRain, kPageGraphics, kPageWater, kPageGlass, kPageClimate, kPageDirt, kPageSystem, kPageDiagnostics};
+const char* MenuLabel(int page);
+
 void DrawRail(Plugin& p, const Live& L, std::uint32_t defaultTabs) {
     const Config& c = p.MutableConfig();
     const RuntimeStats& s = p.Stats();
@@ -1260,63 +1214,23 @@ void DrawRail(Plugin& p, const Live& L, std::uint32_t defaultTabs) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(At(0, kHeadH), At(kRailW, PanelHeight()), Cl(pal::kRailTop), Px(12), ImDrawFlags_RoundBottomLeft);
     dl->AddLine(At(kRailW, kHeadH), At(kRailW, PanelHeight()), Cl(pal::kDivider), Thin());
-    if (!c.enabled) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.35f);
-
-    // Gauge and rain text (a click opens the RAIN tab).
-    ImGui::SetCursorScreenPos(At(12, 54));
-    ImGui::PushID("rail.rain");
-    if (ImGui::InvisibleButton("##rain", Px(264, 112))) g_page = kPageRain;
-    const bool rainHover = ImGui::IsItemHovered();
-    if (HoverTip()) {
-        char extra[320] = "";
-        if (L.hasTarget && std::fabs(L.target - g_gauge) > 0.015)
-            std::snprintf(extra, sizeof(extra), Tr("Agora em %s, indo para %s em cerca de %s s.", "Now at %s, heading to %s in about %s s."), Num(g_gauge, 2),
-                          Num(L.target, 2), Num(c.rainTransition, 0));
-        Tip(Tr("Chuva", "Rain"), L.rain.tip, extra);
-    }
-    ImGui::PopID();
-    if (rainHover) dl->AddRectFilled(At(8, 52), At(280, 168), Cl(pal::kWhite, 0.04f), Px(6));
-    DrawGauge(dl, At(66, 112), p, L);
-    Txt(dl, At(132, 58), FontRole::Display, 13, pal::kText2, Tr("CHUVA", "RAIN"));
-    DrawChip(dl, At(276, 57) - ImVec2(ChipWidth(L.rain.chip), 0), L.rain.chip);
-    TxtShrink(dl, At(132, 80), FontRole::UI, 15, 12.0f, pal::kText, L.rain.phrase, Px(144));
-    char line[192];
-    std::snprintf(line, sizeof(line), Tr("jogo: %s, %s", "game: %s, %s"), s.gameRainIntensity < 0 ? "\xE2\x80\x94" : Num(s.gameRainIntensity, 2),
-                  WeatherWord(s.gameWeather));
-    TxtShrink(dl, At(132, 102), FontRole::UI, 14, 11.5f, pal::kText2, line, Px(144));
-    std::snprintf(line, sizeof(line), Tr("transição de %s s", "%s s transition"), Num(c.rainTransition, 0));
-    Txt(dl, At(132, 122), FontRole::UI, 13, pal::kText3, line);
-
-    // Four lamps.
-    struct LampRow {
-        const char* label;
-        Icon icon;
-        const Factor* f;
-        int page;
-    };
-    const LampRow lamps[] = {{Tr("COBERTURA", "COVER"), Icon::Cover, &L.cover, kPageRain},
-                             {Tr("LIMPADORES", "WIPERS"), Icon::Wiper, &L.wipers, kPageWipers},
-                             {Tr("MOVIMENTO", "MOTION"), Icon::Motion, &L.motion, kPageWind},
-                             {Tr("VENTO", "WIND"), Icon::Wind, &L.wind, kPageWind}};
-    const double wiperAngle = s.wiperArms > 0 ? s.wiperAngle[0] : -1e9;
-    for (int i = 0; i < 4; ++i) {
-        const float y = 174.0f + 36.0f * static_cast<float>(i);
-        const LampRow& lr = lamps[i];
-        ImGui::PushID(i);
-        ImGui::SetCursorScreenPos(At(8, y));
-        if (ImGui::InvisibleButton("##lamp", Px(272, 36))) g_page = lr.page;
-        if (ImGui::IsItemHovered()) dl->AddRectFilled(At(8, y), At(280, y + 36), Cl(pal::kWhite, 0.04f), Px(6));
-        if (HoverTip()) Tip(lr.label, lr.f->tip, ChipMeaning(lr.f->chip));
+    int row = 0;
+    for (const int page : kMenu) {
+        const float y = 50.0f + 33.0f * static_cast<float>(row++);
+        ImGui::PushID(page);
+        ImGui::SetCursorScreenPos(At(12, y));
+        if (ImGui::InvisibleButton("##menu", Px(264, 31))) g_page = page, g_confirmReset = false;
+        const bool hv = ImGui::IsItemHovered(), active = g_page == page;
         ImGui::PopID();
-        DrawLamp(dl, lr.icon, At(14, y + 8), *lr.f, lr.icon == Icon::Wiper ? wiperAngle : -1e9);
-        Txt(dl, At(42, y + 3), FontRole::Display, 12, pal::kText2, lr.label);
-        DrawChip(dl, At(276, y + 1) - ImVec2(ChipWidth(lr.f->chip), 0), lr.f->chip);
-        TxtShrink(dl, At(42, y + 18), FontRole::UI, 15, 12.0f, pal::kText, lr.f->phrase, Px(234));
+        if (active) dl->AddRectFilled(At(12, y), At(276, y + 31), Cl(pal::kFill), Px(9));
+        else if (hv) dl->AddRectFilled(At(12, y), At(276, y + 31), Cl(pal::kWhite, 0.07f), Px(9));
+        if (!active) dl->AddRectFilled(At(16, y + 9), At(19, y + 22), Cl(pal::kFill, hv ? 1.0f : 0.55f), Px(2));
+        Txt(dl, ImVec2(At(30, 0).x, At(0, y + 15.5f).y - FontPx(FontRole::Display, 15) * 0.5f), FontRole::Display, 15,
+            active ? pal::kOnLight : (hv ? pal::kText : pal::kText2), MenuLabel(page));
     }
-    if (!c.enabled) ImGui::PopStyleVar();
 
     // Status line (the first that applies).
-    const ImVec2 sl = At(14, 330);
+    const ImVec2 sl = At(14, 334);
     const float ty = sl.y - FontPx(FontRole::UI, 13) * 0.5f;
     int defaultCount = 0;
     for (int i = 0; i < kDefaultTabCount; ++i) defaultCount += (defaultTabs >> i) & 1u;
@@ -1324,7 +1238,7 @@ void DrawRail(Plugin& p, const Live& L, std::uint32_t defaultTabs) {
         TxtShrink(dl, ImVec2(sl.x, ty), FontRole::UI, 13, 11.5f, pal::kText, Tr("Mod desligado: nada é simulado nem desenhado.", "Mod disabled: nothing is simulated or drawn."), Px(262));
     } else if (!s.lastError.empty() && s.lastError.rfind("Saving configuration", 0) != 0) {
         DrawAlert(dl, ImVec2(sl.x + Px(5), sl.y), Px(10), pal::kFault);
-        ImGui::SetCursorScreenPos(At(8, 318));
+        ImGui::SetCursorScreenPos(At(8, 322));
         if (ImGui::InvisibleButton("##err", Px(272, 24))) g_page = kPageDiagnostics;
         if (HoverTip()) Tip(Tr("Erro", "Error"), s.lastError.c_str());
         TxtShrink(dl, ImVec2(sl.x + Px(16), ty), FontRole::UI, 13, 11.5f, pal::kFault, Tr("Erro: consulte DIAGNÓSTICO.", "Error: see DIAGNOSTICS."), Px(246));
@@ -1338,7 +1252,7 @@ void DrawRail(Plugin& p, const Live& L, std::uint32_t defaultTabs) {
     } else if (p.WaterFault() != Plugin::kWaterFaultNone) {
         // (the water that should be there is not drawn: why, and the way to the page that tells more)
         DrawAlert(dl, ImVec2(sl.x + Px(5), sl.y), Px(10), pal::kFault);
-        ImGui::SetCursorScreenPos(At(8, 318));
+        ImGui::SetCursorScreenPos(At(8, 322));
         if (ImGui::InvisibleButton("##nowater", Px(272, 24))) g_page = kPageDiagnostics;
         TxtShrink(dl, ImVec2(sl.x + Px(16), ty), FontRole::UI, 13, 10.5f, pal::kFault, WaterFaultText(p.WaterFault()), Px(246));
     } else if (defaultCount > 0) {
@@ -1362,7 +1276,7 @@ void DrawRail(Plugin& p, const Live& L, std::uint32_t defaultTabs) {
         dl->AddCircleFilled(ImVec2(x + Px(3), sl.y), Px(3), Cl(pal::kManual));
         x += Px(10);
         TxtFit(dl, ImVec2(x, ty), FontRole::UI, 13, pal::kText2, Tr("MANUAL pelo painel", "MANUAL via the panel"), At(276, 0).x - x);
-        ImGui::SetCursorScreenPos(At(8, 318));
+        ImGui::SetCursorScreenPos(At(8, 322));
         ImGui::InvisibleButton("##legend", Px(272, 24));
         if (HoverTip())
             Tip(nullptr, Tr("Ciano (AUTO): acompanha o jogo sozinho, como clima, telemetria e palhetas. Âmbar (MANUAL): definido no "
@@ -1404,16 +1318,6 @@ void PageRain(Plugin& p, Edits& e, const Live& L) {
     }
     EndCard();
 
-    char cover[128];
-    std::snprintf(cover, sizeof(cover), "%s, %d %%", s.coverFactor >= 0.5 ? Tr("coberto", "covered") : Tr("céu aberto", "open sky"),
-                  static_cast<int>(std::lround(std::clamp(s.coverFactor, 0.0, 1.0) * 100.0)));
-    if (BeginCard("##card.rain.cover", kCol2, 0, 106, Tr("COBERTURA", "COVER"), L.cover.chip, c.coverDetection ? cover : nullptr, L.cover.tip)) {
-        BoolRow(e, c, &C::coverDetection, Tone::Auto);
-        RowOpts o;
-        if (!c.coverDetection) o.idle = Tr("a detecção de cobertura está desligada", "cover detection is off");
-        FloatRow(e, c, &C::coverDepthThreshold, o);
-    }
-    EndCard();
 }
 
 // ---- GRAPHICS page: every setting about how the water is drawn, how heavy it is and which windows get it ------------------
@@ -1755,10 +1659,40 @@ void KeyValue(const char* key, const char* value, ImU32 col = pal::kText) {
 
 void HotkeyRow(Plugin& p, Plugin::HotkeyTarget which = Plugin::HotkeyTarget::Menu); // (defined below)
 
+// The game's side of the washer: which key works its wipers, and whether the washer's key is one the game already uses.
+void WiperKeyRows(Plugin& p) {
+    const Config& c = p.MutableConfig();
+    const game::GameKeys& keys = p.Keys();
+    char line[192] = "";
+    ImU32 col = pal::kText2;
+    if (c.washerWipes && keys.read) {
+        if (keys.wiperVk == 0) {
+            std::snprintf(line, sizeof(line), "%s", Tr("Limpador sem tecla no jogo: crie uma em Opções > Teclas.", "No key on the wipers: add one in the game's Keys."));
+            col = pal::kManual;
+        } else {
+            const Hotkey k{keys.wiperVk, false, false, false};
+            std::snprintf(line, sizeof(line), Tr("Limpador no jogo: tecla %s", "The game's wiper key: %s"), FormatHotkey(k).c_str());
+        }
+        const ImVec2 o = RowBegin();
+        TxtShrink(ImGui::GetWindowDrawList(), o + Px(0, 8), FontRole::UI, 13, 10.5f, col, line, Px(446));
+        RowEnd(o);
+    }
+    const Hotkey& w = c.washerHotkey;
+    if (keys.read && !w.ctrl && !w.alt && !w.shift) {
+        const std::string action = game::GameActionOnKey(keys, w.vk);
+        if (!action.empty()) {
+            std::snprintf(line, sizeof(line), Tr("A tecla %s já é usada pelo jogo (%s).", "The game already uses %s (%s)."), FormatHotkey(w).c_str(), action.c_str());
+            const ImVec2 o = RowBegin();
+            TxtShrink(ImGui::GetWindowDrawList(), o + Px(0, 8), FontRole::UI, 13, 10.5f, pal::kManual, line, Px(446));
+            RowEnd(o);
+        }
+    }
+}
+
 // ---- DIRTY GLASS page (BINO QAP's additions): road dust, insects, the washer and the crack --------------------------------
 void PageDirt(Plugin& p, Edits& e, const Live&) {
     Config& c = p.MutableConfig();
-    if (BeginCard("##card.dirt.glass", 0, 0, 518, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
+    if (BeginCard("##card.dirt.glass", 0, 0, 582, Tr("VIDRO SUJO", "DIRTY GLASS"))) {
         BoolRow(e, c, &C::dirtEnabled);
         if (c.dirtEnabled) {
             FloatRow(e, c, &C::dirtAmount);
@@ -1770,6 +1704,7 @@ void PageDirt(Plugin& p, Edits& e, const Live&) {
             BoolRow(e, c, &C::washerTank);
             HotkeyRow(p, Plugin::HotkeyTarget::Washer);
             BoolRow(e, c, &C::washerWipes);
+            WiperKeyRows(p);
             BoolRow(e, c, &C::washerSound);
             if (c.washerSound) FloatRow(e, c, &C::washerVolume);
             FloatRow(e, c, &C::washerSpray);
@@ -3118,70 +3053,12 @@ void DrawDefaultsButton(Plugin& p, Edits& e, float x, std::uint32_t defaultTabs)
     ImGui::PopID();
 }
 
-void DrawTabs(Plugin& p, Edits& e, std::uint32_t defaultTabs) {
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    float fs = 15.0f, pad = 10.0f, sum = 0.0f;
-    for (const Page& pg : kPages) sum += TextSize(FontRole::Display, fs, pg.Label()).x;
-    // Up to the defaults button, which ends before the save indicator's longest text (from x 1030).
-    const float avail = Px(1024 - 8 - 208) - DefaultsButtonWidth();
-    if (sum + Px(2 * pad) * static_cast<float>(kPageTabs) > avail) pad = std::max(6.0f, (avail - sum) / (2.0f * static_cast<float>(kPageTabs)) / Scale());
-    if (sum + Px(2 * pad) * static_cast<float>(kPageTabs) > avail) {
-        fs = 14.0f;
-        sum = 0.0f;
-        for (const Page& pg : kPages) sum += TextSize(FontRole::Display, fs, pg.Label()).x;
-    }
-    float x = At(208, 0).x;
-    float lineX = 0.0f, lineW = 0.0f;
-    for (int i = 0; i < kPageTabs; ++i) {
-        const char* label = kPages[i].Label();
-        const float tw = TextSize(FontRole::Display, fs, label).x, w = tw + Px(2 * pad);
-        ImGui::PushID(i);
-        ImGui::SetCursorScreenPos(ImVec2(x, g_w0.y));
-        if (ImGui::InvisibleButton("##tab", ImVec2(w, Px(kHeadH)))) {
-            g_page = i;
-            g_confirmReset = false;
-        }
-        const bool hv = ImGui::IsItemHovered();
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
-            g_ctxTab = i;
-            ImGui::OpenPopup("##tabctx");
-        }
-        ImGui::PopID();
-        const bool active = g_page == i;
-        const bool defaulted = i < kDefaultTabCount && ((defaultTabs >> i) & 1u);
-        if (hv && !active) dl->AddRectFilled(ImVec2(x, g_w0.y + Px(6)), ImVec2(x + w, g_w0.y + Px(kHeadH - 6)), Cl(pal::kWhite, 0.04f), Px(6));
-        if (active) dl->AddRectFilled(ImVec2(x + Px(2), g_w0.y + Px(9)), ImVec2(x + w - Px(2), g_w0.y + Px(kHeadH - 9)), Cl(defaulted ? pal::kAuto : pal::kFill), Px(13));
-        const ImU32 col = active ? pal::kOnLight : defaulted ? (hv ? pal::kAuto : Mix(pal::kAuto, pal::kText2, 0.35f)) : (hv ? pal::kText : pal::kText2);
-        Txt(dl, ImVec2(x + Px(pad), g_w0.y + Px(22) - FontPx(FontRole::Display, fs) * 0.5f), FontRole::Display, fs, col, label);
-        if (!defaulted && CountChangedOnPage(p.MutableConfig(), i) > 0)
-            dl->AddCircleFilled(ImVec2(x + w - Px(pad) + Px(4), g_w0.y + Px(15)), Px(2), Cl(pal::kText3));
-        if (active) {
-            lineX = x + Px(pad) - Px(4);
-            lineW = tw + Px(8);
-        }
-        x += w;
-    }
-    if (g_tabLineX < 0.0f) {
-        g_tabLineX = lineX;
-        g_tabLineW = lineW;
-    }
-    DrawDefaultsButton(p, e, x + Px(8), defaultTabs);
-    g_tabsEndX = x + Px(8) + DefaultsButtonWidth();
-    g_tabLineX = Approach(g_tabLineX, lineX, 0.08f);
-    g_tabLineW = Approach(g_tabLineW, lineW, 0.08f);
+const char* MenuLabel(int page) { return PageAt(page).Label(); }
 
-    if (BeginMenuPopup("##tabctx")) {
-        Config& c = p.MutableConfig();
-        const int n = CountChangedOnPage(c, g_ctxTab);
-        char item[192];
-        if (n == 1) std::snprintf(item, sizeof(item), "%s", Tr("Redefinir esta aba (1 alteração)", "Reset this tab (1 change)"));
-        else std::snprintf(item, sizeof(item), Tr("Redefinir esta aba (%d alterações)", "Reset this tab (%d changes)"), n);
-        if (ImGui::MenuItem(item, nullptr, false, n > 0)) {
-            RestorePageDefaults(c, g_ctxTab);
-            e.save = true;
-        }
-        EndMenuPopup();
-    }
+void DrawTabs(Plugin& p, Edits& e, std::uint32_t defaultTabs) {
+    const float x = At(208, 0).x;
+    DrawDefaultsButton(p, e, x, defaultTabs);
+    g_tabsEndX = x + DefaultsButtonWidth();
 }
 
 // The header's status text (save indicator) must fit between the defaults button and the MOD switch whatever the language:
@@ -3255,9 +3132,9 @@ bool DrawCompact(Plugin& p, const Live& L) {
     };
     const Cell cells[] = {{Tr("CHUVA", "RAIN"), Icon::Rain, &L.rain, kPageRain},
                           {Tr("COBERTURA", "COVER"), Icon::Cover, &L.cover, kPageRain},
-                          {Tr("LIMPADORES", "WIPERS"), Icon::Wiper, &L.wipers, kPageWipers},
-                          {Tr("MOVIMENTO", "MOTION"), Icon::Motion, &L.motion, kPageWind},
-                          {Tr("VENTO", "WIND"), Icon::Wind, &L.wind, kPageWind}};
+                          {Tr("LIMPADORES", "WIPERS"), Icon::Wiper, &L.wipers, kPageRain},
+                          {Tr("MOVIMENTO", "MOTION"), Icon::Motion, &L.motion, kPageRain},
+                          {Tr("VENTO", "WIND"), Icon::Wind, &L.wind, kPageRain}};
     const double wiperAngle = s.wiperArms > 0 ? s.wiperAngle[0] : -1e9;
     for (int i = 0; i < 5; ++i) {
         const float x = 208.0f + 184.0f * static_cast<float>(i);
@@ -3569,9 +3446,9 @@ void DrawPanel(Plugin& p, bool panelOpen) {
     bool close = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsAnyItemActive() && !p.CapturingHotkey() &&
                  !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
     if (!chooser)
-        for (int i = 0; i < kPageTabs; ++i)
+        for (int i = 0; i < static_cast<int>(std::size(kMenu)); ++i)
             if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | static_cast<ImGuiKey>(ImGuiKey_1 + i))) {
-                g_page = i;
+                g_page = kMenu[i];
                 g_compact = false;
             }
 

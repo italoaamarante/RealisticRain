@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "game/game_keys.h"
 #include "audio/washer_sound.h"
 #include "config/config.h"
 #include "core/runtime_stats.h"
@@ -60,6 +61,8 @@ public:
 
     // UI actions (render thread).
     Config& MutableConfig() { return config_; }
+    // The game's keyboard keys, from the active profile (BINO QAP; game/game_keys.h). Read again every few seconds.
+    const game::GameKeys& Keys();
     // The settings the rain runs with: the user's, with the panel tabs listed in DefaultTabs at their defaults (the user's
     // values stay in MutableConfig). Refreshed every frame and on every settings change.
     // (once the simple panel is drawn - [General] ExpertPanel off - tabs set aside for their defaults become the full panel's
@@ -427,6 +430,8 @@ private:
     std::uint64_t upscalerCheckAt_ = 0; // GetTickCount64 of the next look for one
     LARGE_INTEGER qpcFreq_{}, lastPresent_{};
     bool hotkeyWasDown_ = false, hotkey2WasDown_ = false, acHotkeyWasDown_ = false, washerHotkeyWasDown_ = false;
+    game::GameKeys keys_;
+    unsigned long long keysReadAt_ = 0;
     int wipeStage_ = 0, wipeTaps_ = 0;    // 0 idle, 1 switching on, 2 wiping, 3 switching off
     double wipeNext_ = 0.0, wipeEnd_ = 0.0, wipeRelease_ = 0.0;
     unsigned short wipeScan_ = 0;         // the key held down now (0: none)
