@@ -4666,7 +4666,7 @@ float4 PSDirt(VSOut i) : SV_Target {
         const float off = swept * K.birds.y;
         const float smear = swept * K.birds.z;
         const float left = saturate(1.0f - off);
-        const float lit = saturate(light * 2.0f + 0.14f);
+        const float shine = saturate(light * 2.0f + 0.14f);
         [loop] for (uint n = 0u; n < 9u; ++n) {
             const int2 c = home + int2(int(n % 3u), int(n / 3u)) - 1;
             const float pick = DirtHash(c, 401u + seed) / 0.22f;
@@ -4686,7 +4686,7 @@ float4 PSDirt(VSOut i) : SV_Target {
                     dragged = smear * saturate((1.0f - abs(dr) / (1.4f * R)) * 1.8f) * saturate(1.0f - abs(along) / reach) * (0.3f + 0.7f * lines);
                 }
             }
-            DirtOver(colour, alpha, float3(0.70f, 0.71f, 0.64f) * lit, saturate(0.75f * dragged * (0.3f + 0.7f * left)));
+            DirtOver(colour, alpha, float3(0.70f, 0.71f, 0.64f) * shine, saturate(0.75f * dragged * (0.3f + 0.7f * left)));
             if (left <= 0.0f || abs(raw.x) > 5.0f * R || raw.y > 5.0f * R || raw.y < -10.0f * R) continue;
             // the outline, bent twice over: no circle and no star
             const float2 bent = raw + R * float2(DirtNoise(raw / (0.55f * R) + own * 37.0f) - 0.5f, DirtNoise(raw / (0.55f * R) + own * 71.0f) - 0.5f) * 1.1f +
@@ -4704,12 +4704,12 @@ float4 PSDirt(VSOut i) : SV_Target {
             body *= 0.86f + 0.28f * fine;
             // lit from above: the upper side of the heap catches light, the lower side is in its own shade
             body *= 1.0f + 0.22f * clamp(d.y / R, -1.0f, 1.0f) * (1.0f - thickness);
-            DirtOver(colour, alpha, float3(0.63f, 0.64f, 0.55f) * lit, saturate(0.42f * film * (0.5f + fine) * left));
-            DirtOver(colour, alpha, body * lit, saturate(mass * (0.72f + 0.26f * thickness) * left));
+            DirtOver(colour, alpha, float3(0.63f, 0.64f, 0.55f) * shine, saturate(0.42f * film * (0.5f + fine) * left));
+            DirtOver(colour, alpha, body * shine, saturate(mass * (0.72f + 0.26f * thickness) * left));
             const float clump = saturate((DirtNoise((raw - float2(0.12f, -0.18f) * R) / (0.27f * R) + own * 23.0f) - 0.52f) * 5.0f) *
                                 saturate((0.62f * R - length(raw - float2(0.10f, -0.15f) * R)) / (0.3f * R));
             DirtOver(colour, alpha, float3(0.11f, 0.12f, 0.055f) * saturate(light * 3.0f + 0.2f) * (0.7f + 0.8f * fine), saturate(0.90f * clump * left));
-            DirtOver(colour, alpha, float3(1.0f, 1.0f, 0.97f) * lit, saturate(0.45f * mass * saturate(mottle * 4.0f - 2.6f) * saturate(d.y / R + 0.3f) * left));
+            DirtOver(colour, alpha, float3(1.0f, 1.0f, 0.97f) * shine, saturate(0.45f * mass * saturate(mottle * 4.0f - 2.6f) * saturate(d.y / R + 0.3f) * left));
             // drops thrown around it, drawn out away from the middle
             [loop] for (uint k = 0u; k < 6u; ++k) {
                 const float a = 6.2831853f * DirtHash(c, 431u + k + seed);
@@ -4717,7 +4717,7 @@ float4 PSDirt(VSOut i) : SV_Target {
                 const float2 e = raw - way * R * (1.5f + 1.7f * DirtHash(c, 441u + k + seed));
                 const float2 q = float2(dot(e, way) * 0.55f, dot(e, float2(-way.y, way.x)));
                 const float r = R * (0.05f + 0.11f * DirtHash(c, 451u + k + seed));
-                DirtOver(colour, alpha, body * lit, saturate((r - length(q)) / soft + 0.5f) * 0.85f * left);
+                DirtOver(colour, alpha, body * shine, saturate((r - length(q)) / soft + 0.5f) * 0.85f * left);
             }
             const float runLen = R * (2.5f + 5.0f * own);
             const float down = -raw.y / runLen;
@@ -4726,7 +4726,7 @@ float4 PSDirt(VSOut i) : SV_Target {
                 const float wide = R * (0.22f - 0.15f * down);
                 const float thread = saturate((wide - abs(x)) / soft + 0.5f);
                 const float bead = saturate((R * 0.17f - length(float2(x, (down - 0.96f) * runLen * 0.8f))) / soft + 0.5f);
-                DirtOver(colour, alpha, float3(0.68f, 0.69f, 0.60f) * lit * (0.85f + 0.3f * fine), saturate(max(0.62f * thread, 0.9f * bead) * left));
+                DirtOver(colour, alpha, float3(0.68f, 0.69f, 0.60f) * shine * (0.85f + 0.3f * fine), saturate(max(0.62f * thread, 0.9f * bead) * left));
             }
         }
     }
