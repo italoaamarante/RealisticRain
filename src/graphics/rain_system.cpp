@@ -413,7 +413,6 @@ struct RainSystem::Impl {
     bool washAsked = false;
     float lastFuel = -1.0f; // litres, last frame (a rise is a refuelling)
     bool dirtShows = false;    // dust or the washer's water to draw: the composite runs on dry glass too
-    double rainWipeS = 0.0;    // s of wiping in real rain since the glass was last counted washed
     void DirtPass(const hlsl::CompositeConstants& k);
     // The composite's variants (shaders/composite.hlsl CompositeBody): a pane no blade sweeps, and without the debug views.
     ComPtr<ID3D11PixelShader> psCompositeSide, psCompositePlay, psCompositeSidePlay;
@@ -1383,6 +1382,7 @@ struct RainSystem::Impl {
     // glass (the caller measures it again).
     static constexpr double kGlassShareLow = 0.4, kGlassShareHigh = 0.6;
     double windshieldGlassShare = -1.0; // last measurement (-1: none for this truck)
+    std::string glassShareRejected;     // the truck whose fit was already thrown out for it
     bool windshieldGlassless = false;   // the game's glass does not shape the windshield's water
     int glassShareVotes = 0;            // measurements in a row below (negative) or above (positive) the thresholds
     double calibTimer = 1.0;
@@ -8923,7 +8923,10 @@ bool RainSystem::Impl::MeasureWindshieldGlass(const std::vector<float>& glassGri
         LogInfo("Windshield of truck '{}': the game draws {:.0f} % of its opening as glass ({} of {} cells, through {}): its water {}", wiperTruck,
                 100.0 * windshieldGlassShare, covered, seen, through,
                 windshieldGlassless ? "follows the depth, not the game's glass" : "follows the game's glass again");
-    if (!windshieldGlassless || !glassFitted) return false;
+    // Once per truck: the measurement that follows is made by the depth and is kept. Asked again every second it restarted
+    // the rain over and over (Volvo FH 2021, 2026-12-30: the drops showed and vanished).
+    if (!windshieldGlassless || !glassFitted || glassShareRejected == wiperTruck) return false;
+    glassShareRejected = wiperTruck;
     // A fit (or a stored one) on the little glass there is: that is not the windshield.
     LogInfo("Windshield of truck '{}' ({}: rake {:.1f} deg, {:.2f} m high) was fitted to the little of it drawn as glass: measured again{}", wiperTruck,
             glassFromStore ? "stored" : "measured", glass.rake, glass.height, glassFromStore ? ", and out of the store" : "");
@@ -15220,19 +15223,9 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
         // Filling the truck up fills the washer's reservoir too.
         if (m.lastFuel >= 0.0f && t.fuel > m.lastFuel + 5.0f) m.dirt.Refill();
         m.lastFuel = t.fuel;
-        if (m.washAsked && simDt > 0.0) {
-            m.dirt.Wash(m.time, m.wiperOnAt > m.dirt.WashTime());
-            m.rainWipeS = 0.0;
-        }
-        m.dirt.NoteWiper(wm != sim::WiperMode::Off);
-        // Real rain under working wipers washes too.
-        if (m.rainIntensity > 0.25 && wm != sim::WiperMode::Off) {
-            m.rainWipeS += simDt;
-            if (m.rainWipeS > 8.0) {
-                m.rainWipeS = 0.0;
-                if (!m.dirt.Spraying(m.time)) m.dirt.Wash(m.time - 8.0, true);
-            }
-        }
+        if (m.washAsked && simDt > 0.0) m.dirt.Wash(m.time);
+        const bool washerWet = m.dirt.WashTime() >= 0.0 && m.time - m.dirt.WashTime() < 7.0;
+        m.dirt.Scrub(simDt, wm != sim::WiperMode::Off, washerWet || m.rainIntensity > 0.1, m.rainIntensity);
     }
     m.washAsked = false;
     if (!t.paused) m.crack.Step(static_cast<int>(cfg.crackMode), t.wearCabin, t.speed);
@@ -18849,19 +18842,17 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
             }
             if (i == 0 && dirtShows) {
                 const bool dusty = cfg.dirtEnabled, bugs = dusty && cfg.dirtInsects;
-                k.dirt0 = float4(dusty ? static_cast<float>(dirt.Level()) : 0.0f, static_cast<float>(dirt.WashedLevel()),
-                                 dusty ? static_cast<float>(dirt.WashTime()) : -1.0f, static_cast<float>(dirt.EarlierLevel()));
+                k.dirt0 = float4(dusty ? static_cast<float>(dirt.Level()) : 0.0f, static_cast<float>(dirt.RemovedDust()),
+                                 dusty ? static_cast<float>(dirt.WashTime()) : -1.0f, static_cast<float>(dirt.RainWash()));
                 const float strength = cfg.dirtStrength == DirtStrength::Subtle ? 1.0f : cfg.dirtStrength == DirtStrength::Strong ? 3.4f : 2.1f;
-                k.dirt1 = float4(dusty ? static_cast<float>(dirt.EarlierTime()) : -1.0f, cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f,
+                k.dirt1 = float4(static_cast<float>(dirt.CleanSince()), cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f,
                                  strength, bugs ? static_cast<float>(dirt.Bugs()) : 0.0f);
-                k.dirt2 = float4(static_cast<float>(dirt.WashedBugs()), static_cast<float>(crack.Seed()), static_cast<float>(dirt.EarlierBugs()), 0.0f);
-                k.washBugs = float4(static_cast<float>(dirt.BugsCleaned()), static_cast<float>(dirt.BugsCleanedEarlier()),
-                                    static_cast<float>(dirt.BugSeed() % 1000u), cfg.washerSpray);
+                k.dirt2 = float4(static_cast<float>(dirt.BugsOff()), static_cast<float>(crack.Seed()), static_cast<float>(dirt.BugSmear()), 0.0f);
+                k.washBugs = float4(0.0f, 0.0f, static_cast<float>(dirt.BugSeed() % 1000u), cfg.washerSpray);
                 const bool birds = dusty && cfg.dirtBirds;
-                k.birds = float4(birds ? static_cast<float>(dirt.Birds()) : 0.0f, static_cast<float>(dirt.WashedBirds()),
-                                 static_cast<float>(dirt.EarlierBirds()), dusty && cfg.dirtSideWindows ? 1.0f : 0.0f);
-                k.birdWash = float4(static_cast<float>(dirt.BirdsCleaned()), static_cast<float>(dirt.BirdsCleanedEarlier()),
-                                    static_cast<float>(dirt.BirdSeed() % 1000u), 0.0f);
+                k.birds = float4(birds ? static_cast<float>(dirt.Birds()) : 0.0f, static_cast<float>(dirt.BirdsOff()),
+                                 static_cast<float>(dirt.BirdSmear()), dusty && cfg.dirtSideWindows ? 1.0f : 0.0f);
+                k.birdWash = float4(0.0f, 0.0f, static_cast<float>(dirt.BirdSeed() % 1000u), 0.0f);
                 // the washer's blades: the game's own where they are read, else the model's arms
                 if (dirt.WashTime() >= 0.0 && time - dirt.WashTime() < 9.0) {
                     Vec2 e0[4], e1[4];
@@ -19290,7 +19281,7 @@ void RainSystem::Wash() { impl_->washAsked = true; }
 bool RainSystem::UseWasherWater() { return impl_->dirt.UseWater(); }
 void RainSystem::RefillWasher() { impl_->dirt.Refill(); }
 int RainSystem::WasherWater() const { return impl_->dirt.Water(); }
-void RainSystem::Soil() { impl_->dirt.Soil(); }
+void RainSystem::Soil() { impl_->dirt.Soil(impl_->time); }
 bool RainSystem::AirConditioning() const { return impl_->overrides.airConditioning.value_or(impl_->acOn); }
 float RainSystem::BlowerLevel() const { return static_cast<float>(impl_->cabinFog.Blower()); }
 void RainSystem::AssumeDry() {
