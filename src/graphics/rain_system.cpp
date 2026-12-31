@@ -15977,7 +15977,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
         sp.glassWidth = plane.width;
         sp.glassHeight = plane.height;
         sp.densityScale = cfg.dropDensity;
-        sp.sizeScale = cfg.dropSize * 0.75; // (BINO QAP: finer drops - 2026-12-30, "as bolotonas")
+        sp.sizeScale = cfg.dropSize;
         sp.microScale = cfg.smallDroplets;
         sp.accumulation = cfg.waterAccumulation;
         sp.particleBudget = p.preset.budget;
@@ -16171,7 +16171,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
             // standing share at birth falls from 77 to 58 % - its large drops run at once -, yet its glass in the bench's pictures holds
             // 4-13 % fewer strongly refracting pixels than round 10's, inside the design's +-15 % (A3). The bench key rpow brings a growth
             // back above moderate rain only, (rate / 7.5)^rpow - 0.105 was round 5's -, for an A/B if a storm reads lighter in the game.)
-            f.radiusScale = static_cast<float>(Impl::kFxRadiusScale * std::sqrt(std::clamp(0.75 * static_cast<double>(cfg.dropSize), 0.1, 4.0)) *
+            f.radiusScale = static_cast<float>(Impl::kFxRadiusScale * std::sqrt(std::clamp(static_cast<double>(cfg.dropSize), 0.1, 4.0)) *
                                                std::pow(std::max(rate, 7.5) / 7.5, std::clamp(kFxTune[30], 0.0, 0.3)));
             // Drops that join search every frame on Ultra and Experimental (the looks first), every second frame on High, every third
             // on Medium and Low (the user, 2026-11-16: "mantendo uma boa performance, o único local onde o visual é prioridade acima
