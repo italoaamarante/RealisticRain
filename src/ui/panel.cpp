@@ -75,6 +75,9 @@ int g_welcome = 0; // the first-run guide's step
 float PanelHeight() { return kH; } // BINO QAP: every page the same size
 // Where a page's cards go on the larger pages (BeginCard adds it): pages put together from several, under their banner.
 float g_cardX = 0.0f, g_cardY = 0.0f;
+// The two columns of cards: where each one ends (pixels, in the page), so a card that grew pushes the next one down.
+float g_colBottom[2] = {};
+int g_cardCol = 0;
 bool g_compact = false;
 int g_requestedPage = -1; // SetPanelPage: kept until that page is drawn
 bool g_wasOpen = false;
@@ -548,7 +551,7 @@ bool Label(ImVec2 o, const char* text, bool idle, bool changed, bool& hovered, f
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float fs = FontPx(FontRole::UI, 16);
     TxtShrink(dl, ImVec2(o.x, o.y + (Px(kRowH) - fs) * 0.5f - Px(1)), FontRole::UI, 16, 13.5f, idle ? pal::kText3 : pal::kText, text, Px(w - 8));
-    if (changed) {
+    if (changed && ImGui::IsRectVisible(o, o + Px(w, kRowH))) {
         const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         dl->PushClipRect(wp, wp + ws, false);
         dl->AddCircleFilled(ImVec2(o.x - Px(7), o.y + Px(kRowH * 0.5f)), Px(2.5f), Cl(pal::kText2));
@@ -560,13 +563,24 @@ bool Label(ImVec2 o, const char* text, bool idle, bool changed, bool& hovered, f
 // Card: a child window with its own border, a title, an optional readout and chip on the right. Height = 42 + rows.
 bool BeginCard(const char* id, float x, float y, float h, const char* title, Chip chip = Chip::None, const char* readout = nullptr,
                const char* chipTip = nullptr, bool scroll = false) {
-    ImGui::SetCursorPos(Px(16 + x + g_cardX, 12 + y + g_cardY));
+    g_cardCol = x + g_cardX < kCol2 - 1.0f ? 0 : 1;
+    ImVec2 at = Px(16 + x + g_cardX, 12 + y + g_cardY);
+    if (g_colBottom[g_cardCol] > 0.0f) at.y = std::max(at.y, g_colBottom[g_cardCol] + Px(8));
+    ImGui::SetCursorPos(at);
     ImGuiWindowFlags flags = scroll ? 0 : (ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    const bool open = ImGui::BeginChild(id, Px(kCardW, h), ImGuiChildFlags_AlwaysUseWindowPadding, flags);
+    // the page's clip, taken before the card: what is scrolled out of the page stays inside the panel
+    const ImVec2 pageMin = ImGui::GetWindowDrawList()->GetClipRectMin(), pageMax = ImGui::GetWindowDrawList()->GetClipRectMax();
+    // a card grows with its rows; h is its smallest height
+    ImGuiChildFlags child = ImGuiChildFlags_AlwaysUseWindowPadding;
+    if (!scroll) {
+        child |= ImGuiChildFlags_AutoResizeY;
+        ImGui::SetNextWindowSizeConstraints(Px(kCardW, h), ImVec2(Px(kCardW), FLT_MAX));
+    }
+    const bool open = ImGui::BeginChild(id, scroll ? Px(kCardW, h) : ImVec2(Px(kCardW), 0.0f), child, flags);
     if (!open) return false;
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
-    dl->PushClipRect(wp, wp + ws, false);
+    dl->PushClipRect(ImMax(wp, pageMin), ImMin(wp + ws, pageMax), false);
     dl->AddRectFilled(wp, wp + ws, Cl(pal::kCard), Px(14));
     dl->PopClipRect();
     const ImVec2 o = ImGui::GetCursorScreenPos();
@@ -592,7 +606,10 @@ bool BeginCard(const char* id, float x, float y, float h, const char* title, Chi
     ImGui::Dummy(Px(kContentW, 22));
     return true;
 }
-void EndCard() { ImGui::EndChild(); }
+void EndCard() {
+    ImGui::EndChild();
+    g_colBottom[g_cardCol] = ImGui::GetItemRectMax().y - ImGui::GetWindowPos().y + ImGui::GetScrollY();
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Widgets
@@ -1804,17 +1821,6 @@ void PageGlass(Plugin& p, Edits& e, const Live&) {
                        "4:3 picture); the second is the vertical one, the projection's."));
             RowEnd(o);
             ImGui::PopID();
-        }
-    }
-    EndCard();
-    if (BeginCard("##card.glass.windows", 0, 148, 108, Tr("JANELAS COM ÁGUA", "WINDOWS WITH WATER"))) {
-        TextBlock(Tr("Quais janelas recebem água, o vidro do jogo e as gotas do jogo agora ficam em GRÁFICOS.",
-                     "Which windows get water, the game's glass and the game's drops are now under GRAPHICS."),
-                  32, pal::kText3, 13.0f);
-        ImGui::SetCursorScreenPos(ImGui::GetCursorScreenPos() + Px(0, 2));
-        if (Button2(Tr("Abrir GRÁFICOS > JANELAS", "Open GRAPHICS > WINDOWS"), 220)) {
-            g_page = kPageGraphics;
-            g_gfxTab = kGfxWindows;
         }
     }
     EndCard();
@@ -3181,6 +3187,7 @@ void DrawWelcome(Plugin& p, Edits& e) {
 void DrawPageContent(Plugin& p, Edits& e, const Live& L) {
     Config& c = p.MutableConfig();
     constexpr float top = 0.0f;
+    g_colBottom[0] = g_colBottom[1] = 0.0f;
     switch (g_page) {
     case kPageRain:
         At2(0, 0);
@@ -3199,7 +3206,7 @@ void DrawPageContent(Plugin& p, Edits& e, const Live& L) {
         At2(0, top); PageGlass(p, e, L);
         const int tab = g_gfxTab;
         g_gfxTab = kGfxWindows;
-        At2(0, top + 266 - kGfxTop); PageGraphics(p, e, L);
+        At2(0, top + 148 - kGfxTop); PageGraphics(p, e, L);
         g_gfxTab = tab;
         At2(0, top + 500); PageWipers(p, e, L);
         break;
