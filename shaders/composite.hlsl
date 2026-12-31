@@ -4463,7 +4463,7 @@ float4 SideDirt(float2 g, float2 uv, float z) {
     float alpha = 0.0f;
     const float level = K.dirt0.x * (1.0f - 0.85f * RainThin(g, K.dirt0.w));
     const float veil = 0.65f * DirtNoise(g * 7.0f + 31.0f) + 0.35f * DirtNoise(g * 29.0f + 5.0f);
-    DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.07f + 0.19f * veil)));
+    DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.05f + 0.15f * veil)));
     const float cell = 0.04f;
     const int2 c = int2(floor(g / cell));
     if (DirtHash(c, 311u) < level * 0.22f) {
@@ -4473,7 +4473,7 @@ float4 SideDirt(float2 g, float2 uv, float z) {
         DirtOver(colour, alpha, float3(0.42f, 0.34f, 0.22f) * light, 0.30f * saturate((seen - length(g - at)) / px + 0.5f) * (r * r) / (seen * seen));
     }
     if (alpha > 0.0f) {
-        const float strong = min(alpha * max(K.dirt1.z, 1.0f), 0.82f);
+        const float strong = min(alpha * max(K.dirt1.z, 1.0f), 0.70f);
         colour *= strong / alpha;
         alpha = strong;
     }
@@ -4498,18 +4498,14 @@ float4 PSDirt(VSOut i) : SV_Target {
                 if (K.birds.w < 0.5f) discard;
                 return SideDirt(PaneCoords(pane, ToModel(float3(ndc.x * FovTan().x, ndc.y * FovTan().y, 1.0f) * z)), i.uv, z);
             }
-            if (pane < 0) {
-                const float3 pe = ToModel(float3(ndc.x * FovTan().x, ndc.y * FovTan().y, 1.0f) * z);
-                const float2 qe = PaneCoords(0, pe);
-                if (abs(qe.x) > K.paneRect[0].x + 0.30f || qe.y < -0.05f || qe.y > K.paneRect[0].y + 0.25f) discard;
-            }
+            if (pane != 0) discard;
             if (BeyondWindshieldFrame(i.uv, ndc, z)) discard;
         }
         const float3 p = ToModel(float3(ndc.x * FovTan().x, ndc.y * FovTan().y, 1.0f) * z);
         g = float2(dot(p, K.paneU[0].xyz) - K.paneU[0].w, dot(p, K.paneV[0].xyz) - K.paneV[0].w);
     } else {
         g = RayOnPane(ndc, z);
-        if (z <= 0.0f || abs(g.x) > 0.5f * K.glass.x + 0.15f || g.y < 0.0f || g.y > K.glass.y) discard;
+        if (z <= 0.0f || abs(g.x) > 0.5f * K.glass.x || g.y < 0.0f || g.y > K.glass.y) discard;
         if (K.depth.w > 0.5f && SceneViewDepth(g_depth.SampleLevel(g_point, duv, 0)) < z) discard;
     }
 
@@ -4558,22 +4554,22 @@ float4 PSDirt(VSOut i) : SV_Target {
     // The dust: an uneven veil, thicker towards the glass's foot, and specks; dirt1.z: how strong it shows.
     const float veil = 0.65f * DirtNoise(g * 7.0f) + 0.35f * DirtNoise(g * 29.0f);
     const float foot = lerp(1.35f, 0.75f, saturate(g.y / max(K.glass.y, 0.1f)));
-    DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.07f + 0.19f * veil) * foot));
+    DirtOver(colour, alpha, float3(0.95f, 0.82f, 0.60f) * light, saturate(level * (0.05f + 0.15f * veil) * foot));
     DirtOver(colour, alpha, float3(0.80f, 0.68f, 0.48f) * light, saturate(0.09f * ridge * K.dirt0.x));
     [loop] for (uint layer = 0u; layer < 2u; ++layer) {
         const float cell = layer == 0u ? 0.034f : 0.085f;
         const float2 q = g / cell;
         const int2 c = int2(floor(q));
-        if (DirtHash(c, 23u + layer) < level * (layer == 0u ? 0.30f : 0.14f) * foot) {
+        if (DirtHash(c, 23u + layer) < level * (layer == 0u ? 0.20f : 0.08f) * foot) {
             const float2 at = (float2(c) + 0.25f + 0.5f * float2(DirtHash(c, 31u + layer), DirtHash(c, 37u + layer))) * cell;
-            const float r = (layer == 0u ? 0.0030f : 0.0065f) * (0.5f + DirtHash(c, 41u + layer));
+            const float r = (layer == 0u ? 0.0022f : 0.0045f) * (0.5f + DirtHash(c, 41u + layer));
             const float seen = max(r, 1.5f * px);
             const float cover = saturate((seen - length(g - at)) / px + 0.5f) * (r * r) / (seen * seen);
-            DirtOver(colour, alpha, float3(0.42f, 0.34f, 0.22f) * light, 0.34f * cover);
+            DirtOver(colour, alpha, float3(0.42f, 0.34f, 0.22f) * light, 0.24f * cover);
         }
     }
     if (alpha > 0.0f) {
-        const float strong = min(alpha * max(K.dirt1.z, 1.0f), 0.82f);
+        const float strong = min(alpha * max(K.dirt1.z, 1.0f), 0.70f);
         colour *= strong / alpha;
         alpha = strong;
     }
