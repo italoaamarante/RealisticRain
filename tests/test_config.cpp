@@ -203,7 +203,7 @@ RR_TEST(Config_VehicleSprayDefaultsToOffAndClamps) {
 
 RR_TEST(Config_SecondMenuHotkeyDefaultsToCtrlShiftRAndMayBeNone) {
     Config c;
-    RR_CHECK(c.menuHotkey2 == *ParseHotkey("CTRL+SHIFT+R"));
+    RR_CHECK(c.menuHotkey2 == *ParseHotkey("CTRL+SHIFT+B"));
     RR_CHECK(!(c.menuHotkey2 == c.menuHotkey));
     // NONE turns it off, and is written back as NONE.
     auto r = ParseConfigText("[General]\nMenuHotkey2=NONE\n", c);

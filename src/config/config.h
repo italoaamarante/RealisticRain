@@ -58,8 +58,8 @@ struct Config {
     // [General]
     bool enabled = true;
     bool rainSimulation = true;
-    Hotkey menuHotkey{'R', false, false, true}; // ALT+R
-    Hotkey menuHotkey2{'R', true, true, false}; // CTRL+SHIFT+R: a second combination for the panel (none: only MenuHotkey)
+    Hotkey menuHotkey{'B', false, false, true}; // ALT+B (BINO QAP: ALT+R is the original mod's)
+    Hotkey menuHotkey2{'B', true, true, false}; // CTRL+SHIFT+B: a second combination for the panel (none: only MenuHotkey)
     std::string logLevel = "INFO";
     std::string language;    // panel language: "pt-BR", "en", "ru", "zh", "ja", "es", "pl", "de", "tr", "ko", or empty (asked the first time the panel opens)
     std::string defaultTabs; // panel tabs whose settings are set aside for their defaults: "rain,look,water,wind,wipers,glass"
@@ -68,10 +68,11 @@ struct Config {
     // CountHiddenChanges, RestoreAllDefaults) with their tests, nothing draws it, and this switch - the panel with every
     // setting, for when the simple one is the default - has no effect yet.
     bool expertPanel = false;
+    bool welcomeSeen = false; // BINO QAP: the first-run guide was read
 
     // [Rain]
     float intensity = 0.65f;        // manual rain intensity 0..1 (0.1 drizzle .. 1 storm)
-    float dropDensity = 1.0f;       // multiplier on impact rate
+    float dropDensity = 1.25f;      // multiplier on impact rate
     float dropSize = 1.0f;          // multiplier on deposited drop volume
     float smallDroplets = 1.0f;     // micro-droplet layer amount
     float trailDroplets = 1.0f;     // size of the droplets running drops leave behind, as a share of the usual (0: none)
@@ -82,22 +83,22 @@ struct Config {
     float speedInfluence = 1.0f;    // vehicle-speed (airflow) influence
     float adhesion = 0.75f;         // water adhesion (0.75 = clean automotive glass)
     float surfaceTension = 0.80f;   // 0.8 = water
-    float trailLifetime = 12.0f;    // seconds a typical trail stays wet
+    float trailLifetime = 18.0f;    // seconds a typical trail stays wet
     float evaporation = 0.15f;      // drying speed 0..1
-    float waterAccumulation = 1.0f; // film/accumulation build-up multiplier
+    float waterAccumulation = 1.3f; // film/accumulation build-up multiplier
     std::string randomSeed = "Auto"; // "Auto" or an integer
 
     // [Visual]
     float refraction = 1.0f;        // 1 = Snell's law
     float distortion = 0.50f;
     float reflection = 0.50f;
-    float specular = 0.70f;
+    float specular = 0.85f;
     float nightGlare = 0.50f;
     float focusBlur = 0.10f;        // 0 = drops in sharp focus (camera); 1 = eye focused on the road (pupil-sized blur)
     float vehicleSpray = 0.0f;      // water the vehicle ahead throws from the road onto the glass (src/simulation/follow_spray.h; 0: off, nothing of it runs; 1: physical level; 2: twice); the new water look only
     float lensBlur = -1.0f;         // detail level of the world seen in a drop, in mip levels around the lens's own blur
     float waterSmoothness = 0.5f;   // normals of the water from a level blurred by this x each drop's contact radius
-    float edgeSoftness = 0.5f;      // 0 = hard contact line with its dark refraction rim; 1 = only the drop's core shows
+    float edgeSoftness = 0.35f;     // 0 = hard contact line with its dark refraction rim; 1 = only the drop's core shows
     Quality quality = Quality::Ultra;
     bool dynamicQuality = false;
     float gpuBudgetMs = 1.0f;

@@ -432,6 +432,7 @@ private:
     std::uint64_t upscalerCheckAt_ = 0; // GetTickCount64 of the next look for one
     LARGE_INTEGER qpcFreq_{}, lastPresent_{};
     bool hotkeyWasDown_ = false, hotkey2WasDown_ = false, acHotkeyWasDown_ = false, washerHotkeyWasDown_ = false, cleanHotkeyWasDown_ = false;
+    bool welcomeOpened_ = false; // the panel opened by itself once, for the first-run guide
     game::GameKeys keys_;
     unsigned long long keysReadAt_ = 0;
     int wipeStage_ = 0, wipeTaps_ = 0;    // 0 idle, 1 switching on, 2 wiping, 3 switching off

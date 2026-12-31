@@ -293,6 +293,11 @@ bool Plugin::Init(std::uint32_t apiVersion, const scs_telemetry_init_params_v100
     // ---- configuration (generated on first run)
     const ConfigLoadResult loaded = LoadConfig(cfgPath_, config_);
     UseGameRainAndNewWater(config_);
+    // BINO QAP: a configuration from before the guide still has the original mod's keys (ALT+R): ours from now on
+    if (!config_.welcomeSeen) {
+        if (config_.menuHotkey == Hotkey{'R', false, false, true}) config_.menuHotkey = Config{}.menuHotkey;
+        if (config_.menuHotkey2 == Hotkey{'R', true, true, false}) config_.menuHotkey2 = Config{}.menuHotkey2;
+    }
     std::error_code existsEc;
     if (!loaded.fileExisted && std::filesystem::exists(cfgPath_, existsEc)) {
         // There, but it cannot be read (held by another program, no permission): the player's file is not written over.
@@ -1254,6 +1259,10 @@ void Plugin::ShowFogHint() { fogHintLeft_ = kFogHintSeconds; }
 // depth, the projection unknown, no picture, nothing to draw); the camera outside the cab, a dry glass at rest, a pause and
 // the like neither count nor clear it at once (a fault that lasts shows in every frame the water is tried).
 void Plugin::UpdateWaterFault(double dt) {
+    if (!config_.welcomeSeen && !welcomeOpened_ && lastTelemetry_.sdkActive && lastTelemetry_.hasTruckConfig) {
+        welcomeOpened_ = true; // (the first run: the guide shows itself in the cab)
+        SetPanelOpen(true);
+    }
     if (waterFaultTruck_ != lastTelemetry_.truckId) { // (whether the game draws raindrops in this vehicle is not known yet)
         waterFaultTruck_ = lastTelemetry_.truckId;
         waterFaultMonitor_.OnVehicleChanged();

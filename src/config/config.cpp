@@ -148,6 +148,7 @@ const std::vector<Field>& Schema() {
         using C = Config;
         std::vector<Field> f;
         // General
+        f.push_back(BoolField("General", "WelcomeSeen", "The first-run guide was read", &C::welcomeSeen));
         f.push_back(BoolField("General", "Enabled", "Master switch of the plugin", &C::enabled));
         f.push_back(BoolField("General", "RainSimulation", "Run the windshield water simulation", &C::rainSimulation));
         f.push_back(HotkeyField("General", "MenuHotkey", "Opens/closes the in-game panel (e.g. ALT+R, CTRL+SHIFT+R, F10)", &C::menuHotkey));
