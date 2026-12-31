@@ -636,14 +636,15 @@ struct RowOpts {
 };
 
 // A pill button; the chosen one in the channel's pink-to-blue.
-bool Pill(const char* label, ImVec2 size, bool chosen, FontRole role = FontRole::Display, float font = 13.0f) {
+bool Pill(const char* label, ImVec2 size, bool chosen, FontRole role = FontRole::Display, float font = 13.0f, bool gradient = false) {
     const ImVec2 a = ImGui::GetCursorScreenPos(), b = a + size;
     const bool pressed = ImGui::InvisibleButton(label, size);
     const bool hv = ImGui::IsItemHovered();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const int first = dl->VtxBuffer.Size;
-    dl->AddRectFilled(a, b, chosen ? Cl(IM_COL32_WHITE) : Cl(hv ? pal::kHover : pal::kControl), size.y * 0.5f);
-    if (chosen)
+    dl->AddRectFilled(a, b, chosen && gradient ? Cl(IM_COL32_WHITE) : Cl(hv ? pal::kHover : pal::kControl), size.y * 0.5f);
+    if (chosen && !gradient) dl->AddRect(a, b, Cl(IM_COL32(255, 46, 147, 255)), size.y * 0.5f, Px(2));
+    if (chosen && gradient)
         ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, first, dl->VtxBuffer.Size, a, ImVec2(b.x, a.y), IM_COL32(255, 46, 147, 255),
                                                       IM_COL32(47, 123, 255, 255));
     const char* end = std::strstr(label, "##");
@@ -1212,7 +1213,7 @@ void DrawRail(Plugin& p, const Live& L, std::uint32_t defaultTabs) {
         const float w = TextSize(FontRole::Display, 17, label).x / Scale() + 52.0f;
         ImGui::PushID(page);
         ImGui::SetCursorScreenPos(At(x, kHeadH + 10.0f));
-        if (Pill(label, Px(w, 42), g_page == page, FontRole::Display, 17)) g_page = page, g_confirmReset = false;
+        if (Pill(label, Px(w, 42), g_page == page, FontRole::Display, 17, true)) g_page = page, g_confirmReset = false;
         ImGui::PopID();
         x += w + 10.0f;
     }
@@ -1247,35 +1248,14 @@ void DrawRail(Plugin& p, const Live& L, std::uint32_t defaultTabs) {
         ImGui::SetCursorScreenPos(At(8, kH - 30.0f));
         if (ImGui::InvisibleButton("##nowater", Px(272, 24))) g_page = kPageDiagnostics;
         TxtShrink(dl, ImVec2(sl.x + Px(16), ty), FontRole::UI, 13, 10.5f, pal::kFault, WaterFaultText(p.WaterFault()), Px(246));
-    } else if (defaultCount > 0) {
-        char m[192];
-        if (defaultCount == kDefaultTabCount) std::snprintf(m, sizeof(m), "%s", Tr("Todas as abas usam os padrões.", "All tabs are using defaults."));
-        else if (defaultCount == 1) {
-            int only = 0;
-            for (int i = 0; i < kDefaultTabCount; ++i)
-                if ((defaultTabs >> i) & 1u) only = i;
-            std::snprintf(m, sizeof(m), Tr("A aba %s usa os padrões.", "The %s tab is using defaults."), PageAt(only).Label());
-        } else std::snprintf(m, sizeof(m), Tr("%d abas usam os padrões.", "%d tabs are using defaults."), defaultCount);
-        dl->AddCircleFilled(ImVec2(sl.x + Px(3), sl.y), Px(3), Cl(pal::kAuto));
-        TxtShrink(dl, ImVec2(sl.x + Px(10), ty), FontRole::UI, 13, 11.5f, pal::kText2, m, Px(252));
     } else {
-        float x = sl.x;
-        const char* autoText = Tr("AUTO segue o jogo", "AUTO follows the game");
-        dl->AddCircleFilled(ImVec2(x + Px(3), sl.y), Px(3), Cl(pal::kAuto));
-        x += Px(10);
-        Txt(dl, ImVec2(x, ty), FontRole::UI, 13, pal::kText2, autoText);
-        x += TextSize(FontRole::UI, 13, autoText).x + Px(12);
-        dl->AddCircleFilled(ImVec2(x + Px(3), sl.y), Px(3), Cl(pal::kManual));
-        x += Px(10);
-        TxtFit(dl, ImVec2(x, ty), FontRole::UI, 13, pal::kText2, Tr("MANUAL pelo painel", "MANUAL via the panel"), At(600, 0).x - x);
-        ImGui::SetCursorScreenPos(At(8, kH - 30.0f));
-        ImGui::InvisibleButton("##legend", Px(272, 24));
-        if (HoverTip())
-            Tip(nullptr, Tr("Ciano (AUTO): acompanha o jogo sozinho, como clima, telemetria e palhetas. Âmbar (MANUAL): definido no "
-                            "painel e salvo. Sem cor: ajustes finos, como gotas, aparência e vidros, também definidos apenas aqui.",
-                            "Cyan (AUTO): follows the game on its own, such as weather, telemetry and blades. Amber (MANUAL): set in "
-                            "the panel and saved. Uncoloured: fine-tuning such as drops, appearance and glass, also set only here."));
+        char now[220];
+        std::snprintf(now, sizeof(now), Tr("Agora no jogo: %s  \xC2\xB7  limpador %s", "Now in the game: %s  \xC2\xB7  wipers %s"), Zone(s.rainIntensity),
+                      L.wipers.lit ? Tr("ligado", "on") : Tr("desligado", "off"));
+        dl->AddCircleFilled(ImVec2(sl.x + Px(3), sl.y), Px(3), Cl(s.rainIntensity > 0.0 ? pal::kFill : pal::kText3));
+        TxtShrink(dl, ImVec2(sl.x + Px(12), ty), FontRole::UI, 14, 11.5f, pal::kText2, now, Px(900));
     }
+    (void)defaultTabs;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -2081,8 +2061,9 @@ void PageSystem(Plugin& p, Edits& e, const Live&) {
         const char* slash = std::strrchr(s_cfgPath, '\\');
         s_cfgName = slash ? slash + 1 : s_cfgPath;
     }
-    if (BeginCard("##card.system.mod", 0, 0, 266, "MOD")) { // (one row more since the second panel hotkey, 2026-11-16)
+    if (BeginCard("##card.system.mod", 0, 0, 298, "MOD")) {
         BoolRow(e, c, &C::enabled);
+        BoolRow(e, c, &C::rainSimulation);
         LanguageRow(e, c);
         HotkeyRow(p);
         HotkeyRow(p, Plugin::HotkeyTarget::MenuSecondary);
@@ -2930,10 +2911,9 @@ void DrawBrand(ImDrawList* dl, const Live&, float centerY) {
     const float side = small ? 34.0f : 44.0f, big = small ? 15.0f : 18.0f;
     DrawAvatar(dl, At(14, centerY - side * 0.5f), Px(side));
     const float x = 14.0f + side + 10.0f;
-    const ImVec2 o = At(x, small ? centerY - big * 0.55f : centerY - big);
+    const ImVec2 o = At(x, centerY - big * 0.55f);
     Txt(dl, o, FontRole::UISemibold, big, pal::kText, "BINO ");
     Txt(dl, o + ImVec2(TextSize(FontRole::UISemibold, big, "BINO ").x, 0), FontRole::UISemibold, big, pal::kFill, "QAP");
-    if (!small) Txt(dl, At(x, centerY + 4.0f), FontRole::UI, 12, pal::kText2, "CHUVA");
 }
 
 bool IconButton(const char* id, ImVec2 pos, bool danger) {
@@ -3106,12 +3086,29 @@ void PageSimple(Plugin& p, Edits& e) {
     ImGui::SetCursorPos(Px(16, 8));
     ImVec2 o = ImGui::GetCursorScreenPos();
     dl->AddRectFilled(o, o + Px(1248, 58), Cl(pal::kCard), Px(18));
-    Txt(dl, o + Px(24, 8), FontRole::Display, 19, pal::kText, Tr("Chuva no vidro", "Rain on the glass"));
-    Txt(dl, o + Px(24, 34), FontRole::UI, 13, pal::kText2, Tr("Acompanha o clima do jogo. REALISTA é o ajuste original.",
-                                                             "Follows the game's weather. REALISTIC is the original setting."));
-    ImGui::SetCursorScreenPos(o + Px(1010, 12));
-    if (Pill(c.rainSimulation ? Tr("LIGADA##sim", "ON##sim") : Tr("DESLIGADA##sim", "OFF##sim"), Px(214, 34), c.rainSimulation))
-        c.rainSimulation = !c.rainSimulation, e.save = true;
+    Txt(dl, o + Px(24, 18), FontRole::Display, 19, pal::kText, Tr("Estilo pronto", "Ready-made style"));
+    {
+        // LEVE: each line's second choice; REALISTA: the mod's own values; TEMPORAL: the strongest
+        const char* names[] = {Tr("LEVE##style", "LIGHT##style"), Tr("REALISTA##style", "REALISTIC##style"), Tr("TEMPORAL##style", "STORM##style")};
+        const int pick[] = {1, 2, 3};
+        for (int k = 0; k < 3; ++k) {
+            bool on = true;
+            float target[std::size(lines)];
+            for (std::size_t n = 0; n < std::size(lines); ++n) {
+                float values[4] = {};
+                const char* unused[4];
+                const FloatField* f = FindField(lines[n].m);
+                const int count = f ? Choices(*f, values, unused) : 1;
+                target[n] = values[std::min(pick[k], count - 1)];
+                on = on && std::fabs(c.*lines[n].m - target[n]) < 0.01f;
+            }
+            ImGui::SetCursorScreenPos(o + Px(420.0f + 270.0f * static_cast<float>(k), 8));
+            if (Pill(names[k], Px(264, 42), on, FontRole::Display, 15)) {
+                for (std::size_t n = 0; n < std::size(lines); ++n) c.*lines[n].m = target[n];
+                e.save = true;
+            }
+        }
+    }
     int i = 0;
     for (const Line& line : lines) {
         const FloatField* f = FindField(line.m);
@@ -3124,13 +3121,6 @@ void PageSimple(Plugin& p, Edits& e) {
         FloatChoice(e, c, *f, o + Px(420, 8), Px(804), Px(42));
         ImGui::PopID();
     }
-    ImGui::SetCursorPos(Px(16, 74.0f + 66.0f * 6.0f));
-    ImGui::PushID("all");
-    if (Pill(Tr("VOLTAR TUDO AO ORIGINAL", "RESTORE ALL"), Px(300, 38), false)) {
-        for (const Line& line : lines) c.*line.m = Defaults().*line.m;
-        e.save = true;
-    }
-    ImGui::PopID();
 }
 
 // The first run, step by step.
