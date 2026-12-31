@@ -1363,6 +1363,7 @@ struct RainSystem::Impl {
     // glass (the caller measures it again).
     static constexpr double kGlassShareLow = 0.4, kGlassShareHigh = 0.6;
     double windshieldGlassShare = -1.0; // last measurement (-1: none for this truck)
+    std::string glassShareRejected;     // the truck whose fit was already thrown out for it
     bool windshieldGlassless = false;   // the game's glass does not shape the windshield's water
     int glassShareVotes = 0;            // measurements in a row below (negative) or above (positive) the thresholds
     double calibTimer = 1.0;
@@ -8886,7 +8887,10 @@ bool RainSystem::Impl::MeasureWindshieldGlass(const std::vector<float>& glassGri
         LogInfo("Windshield of truck '{}': the game draws {:.0f} % of its opening as glass ({} of {} cells, through {}): its water {}", wiperTruck,
                 100.0 * windshieldGlassShare, covered, seen, through,
                 windshieldGlassless ? "follows the depth, not the game's glass" : "follows the game's glass again");
-    if (!windshieldGlassless || !glassFitted) return false;
+    // Once per truck: the measurement that follows is made by the depth and is kept. Asked again every second it restarted
+    // the rain over and over (Volvo FH 2021, 2026-12-30: the drops showed and vanished).
+    if (!windshieldGlassless || !glassFitted || glassShareRejected == wiperTruck) return false;
+    glassShareRejected = wiperTruck;
     // A fit (or a stored one) on the little glass there is: that is not the windshield.
     LogInfo("Windshield of truck '{}' ({}: rake {:.1f} deg, {:.2f} m high) was fitted to the little of it drawn as glass: measured again{}", wiperTruck,
             glassFromStore ? "stored" : "measured", glass.rake, glass.height, glassFromStore ? ", and out of the store" : "");
