@@ -2907,8 +2907,8 @@ void DrawAvatar(ImDrawList* dl, ImVec2 at, float side) {
 }
 
 void DrawBrand(ImDrawList* dl, const Live&, float centerY) {
-    const bool small = centerY > 30.0f ? false : true;
-    const float side = small ? 34.0f : 44.0f, big = small ? 15.0f : 18.0f;
+    const bool compacta = centerY > 30.0f ? false : true;
+    const float side = compacta ? 34.0f : 44.0f, big = compacta ? 15.0f : 18.0f;
     DrawAvatar(dl, At(14, centerY - side * 0.5f), Px(side));
     const float x = 14.0f + side + 10.0f;
     const ImVec2 o = At(x, centerY - big * 0.55f);
