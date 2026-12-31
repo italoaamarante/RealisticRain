@@ -470,6 +470,8 @@ public:
     int WasherWater() const;
     // The panel's "dirty it now" button (to see the effect without driving for it).
     void Soil();
+    void CleanGlass(); // BINO QAP: the whole glass washed
+    void NewCrack();   // another crack: shape, size and place
     bool AirConditioning() const;
     // How hard the blower runs now, 0..1 of its full speed (it spins up and down over a second or two, and runs at Climate
     // AcIntensity): the level of its sound.

@@ -413,6 +413,7 @@ struct RainSystem::Impl {
     bool washAsked = false;
     float lastFuel = -1.0f; // litres, last frame (a rise is a refuelling)
     bool dirtShows = false;    // dust or the washer's water to draw: the composite runs on dry glass too
+    bool crackDrawn = false;
     void DirtPass(const hlsl::CompositeConstants& k);
     // The composite's variants (shaders/composite.hlsl CompositeBody): a pane no blade sweeps, and without the debug views.
     ComPtr<ID3D11PixelShader> psCompositeSide, psCompositePlay, psCompositeSidePlay;
@@ -15221,13 +15222,22 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
         m.dirt.Step(simDt, t.speed, m.rainIntensity, cfg.dirtAmount, sim::LooseGroundBoost(cfg.dirtRoad && t.onLooseGround, t.speed),
                     hour < 6.0 || hour >= 18.0);
         // Filling the truck up fills the washer's reservoir too.
-        if (m.lastFuel >= 0.0f && t.fuel > m.lastFuel + 5.0f) m.dirt.Refill();
-        m.lastFuel = t.fuel;
+        // (a pump fills little by little: the rise is counted from the lowest level seen; a jump from nothing is a load)
+        if (m.lastFuel < 1.0f || t.fuel < m.lastFuel) m.lastFuel = t.fuel;
+        else if (t.fuel > m.lastFuel + 15.0f) {
+            m.lastFuel = t.fuel;
+            m.dirt.Refill();
+            if (cfg.dirtCleanOnRefuel && std::abs(t.speed) < 0.5) m.dirt.CleanAll();
+        }
         if (m.washAsked && simDt > 0.0) m.dirt.Wash(m.time);
         const bool washerWet = m.dirt.WashTime() >= 0.0 && m.time - m.dirt.WashTime() < 7.0;
         m.dirt.Scrub(simDt, wm != sim::WiperMode::Off, washerWet || m.rainIntensity > 0.1, m.rainIntensity);
     }
     m.washAsked = false;
+    if (!m.crackDrawn) { // another crack every session
+        m.crackDrawn = true;
+        m.crack.Reroll(static_cast<unsigned>(GetTickCount64() & 0xffffu));
+    }
     if (!t.paused) m.crack.Step(static_cast<int>(cfg.crackMode), t.wearCabin, t.speed);
     m.dirtShows = (cfg.dirtEnabled && (m.dirt.Level() > 0.03 || (cfg.dirtInsects && m.dirt.Bugs() > 0.02) ||
                                        (cfg.dirtBirds && m.dirt.Birds() > 0.02) ||
@@ -15967,7 +15977,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
         sp.glassWidth = plane.width;
         sp.glassHeight = plane.height;
         sp.densityScale = cfg.dropDensity;
-        sp.sizeScale = cfg.dropSize;
+        sp.sizeScale = cfg.dropSize * 0.75; // (BINO QAP: finer drops - 2026-12-30, "as bolotonas")
         sp.microScale = cfg.smallDroplets;
         sp.accumulation = cfg.waterAccumulation;
         sp.particleBudget = p.preset.budget;
@@ -16161,7 +16171,7 @@ void RainSystem::OnPresent(double dtIn, const game::TelemetrySnapshot& t, GameMe
             // standing share at birth falls from 77 to 58 % - its large drops run at once -, yet its glass in the bench's pictures holds
             // 4-13 % fewer strongly refracting pixels than round 10's, inside the design's +-15 % (A3). The bench key rpow brings a growth
             // back above moderate rain only, (rate / 7.5)^rpow - 0.105 was round 5's -, for an A/B if a storm reads lighter in the game.)
-            f.radiusScale = static_cast<float>(Impl::kFxRadiusScale * std::sqrt(std::clamp(static_cast<double>(cfg.dropSize), 0.1, 4.0)) *
+            f.radiusScale = static_cast<float>(Impl::kFxRadiusScale * std::sqrt(std::clamp(0.75 * static_cast<double>(cfg.dropSize), 0.1, 4.0)) *
                                                std::pow(std::max(rate, 7.5) / 7.5, std::clamp(kFxTune[30], 0.0, 0.3)));
             // Drops that join search every frame on Ultra and Experimental (the looks first), every second frame on High, every third
             // on Medium and Low (the user, 2026-11-16: "mantendo uma boa performance, o único local onde o visual é prioridade acima
@@ -18848,11 +18858,16 @@ bool RainSystem::Impl::Compose(ID3D11Texture2D* target, const game::TelemetrySna
                 k.dirt1 = float4(static_cast<float>(dirt.CleanSince()), cfg.washerNozzle == WasherNozzle::Blades ? 1.0f : 0.0f,
                                  strength, bugs ? static_cast<float>(dirt.Bugs()) : 0.0f);
                 k.dirt2 = float4(static_cast<float>(dirt.BugsOff()), static_cast<float>(crack.Seed()), static_cast<float>(dirt.BugSmear()), 0.0f);
-                k.washBugs = float4(0.0f, 0.0f, static_cast<float>(dirt.BugSeed() % 1000u), cfg.washerSpray);
+                Vec2 pivotA{-0.35 * cfg.glassWidth, -0.10}, pivotB{0.10 * cfg.glassWidth, -0.10};
+                if (const auto& a = wipers.Arms(); a.size() >= 2) {
+                    pivotA = a[0].pivot.x <= a[1].pivot.x ? a[0].pivot : a[1].pivot;
+                    pivotB = a[0].pivot.x <= a[1].pivot.x ? a[1].pivot : a[0].pivot;
+                }
+                k.washBugs = float4(static_cast<float>(pivotA.x), static_cast<float>(pivotA.y), static_cast<float>(dirt.BugSeed() % 1000u), cfg.washerSpray);
                 const bool birds = dusty && cfg.dirtBirds;
                 k.birds = float4(birds ? static_cast<float>(dirt.Birds()) : 0.0f, static_cast<float>(dirt.BirdsOff()),
                                  static_cast<float>(dirt.BirdSmear()), dusty && cfg.dirtSideWindows ? 1.0f : 0.0f);
-                k.birdWash = float4(0.0f, 0.0f, static_cast<float>(dirt.BirdSeed() % 1000u), 0.0f);
+                k.birdWash = float4(static_cast<float>(pivotB.x), static_cast<float>(pivotB.y), static_cast<float>(dirt.BirdSeed() % 1000u), 0.0f);
                 // the washer's blades: the game's own where they are read, else the model's arms
                 if (dirt.WashTime() >= 0.0 && time - dirt.WashTime() < 9.0) {
                     Vec2 e0[4], e1[4];
@@ -19282,6 +19297,8 @@ bool RainSystem::UseWasherWater() { return impl_->dirt.UseWater(); }
 void RainSystem::RefillWasher() { impl_->dirt.Refill(); }
 int RainSystem::WasherWater() const { return impl_->dirt.Water(); }
 void RainSystem::Soil() { impl_->dirt.Soil(impl_->time); }
+void RainSystem::CleanGlass() { impl_->dirt.CleanAll(); }
+void RainSystem::NewCrack() { impl_->crack.Reroll(static_cast<unsigned>(GetTickCount64() & 0xffffu)); }
 bool RainSystem::AirConditioning() const { return impl_->overrides.airConditioning.value_or(impl_->acOn); }
 float RainSystem::BlowerLevel() const { return static_cast<float>(impl_->cabinFog.Blower()); }
 void RainSystem::AssumeDry() {

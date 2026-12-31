@@ -157,6 +157,8 @@ struct Config {
     bool washerTank = true;                  // the washer's water runs out; refuelling fills it
     bool dirtRoad = true;                    // dust settles much faster on dirt and gravel
     CrackMode crackMode = CrackMode::Off;    // cracked windshield (off by default: TM True Realism has its own)
+    Hotkey cleanHotkey{'K', false, false, true};  // ALT+K: the whole glass washed
+    bool dirtCleanOnRefuel = true;                // stopping at the pump washes the glass
     float dirtAmount = 1.0f;                      // how fast the dust settles (1: faint after about 20 km, full after 80 km)
     WasherNozzle washerNozzle = WasherNozzle::Base;
     Hotkey washerHotkey{'J', false, false, true}; // ALT+J: squirt the washer

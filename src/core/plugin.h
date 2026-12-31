@@ -74,7 +74,7 @@ public:
     bool SaveConfig(); // false: not written (stats lastError says why)
     void ReloadConfig();
     // The next key combination pressed becomes the chosen hotkey (Esc cancels); never one the other hotkey already uses.
-    enum class HotkeyTarget { None, Menu, AirConditioning, MenuSecondary, Washer };
+    enum class HotkeyTarget { None, Menu, AirConditioning, MenuSecondary, Washer, CleanGlass };
     void BeginHotkeyCapture(HotkeyTarget target = HotkeyTarget::Menu) { capture_ = target; }
     bool CapturingHotkey() const { return capture_ != HotkeyTarget::None; }
     HotkeyTarget CapturingTarget() const { return capture_; }
@@ -115,6 +115,8 @@ public:
     const std::filesystem::path& LastReport() const { return lastReport_; }
     void RequestFrameCapture(int frames);
     void SoilGlass();
+    void CleanGlass();
+    void NewCrack();
     void RefillWasher();
     int WasherWater() const;
     void SetDrawSkip(int pass, int first, int count) { tracker_.SetDrawSkip(pass, first, count); }
@@ -429,7 +431,7 @@ private:
     bool temporalUpscaler_ = false;     // a temporal upscaler's library is loaded in the game (DLSS, XeSS, FSR): UpdateHudPath
     std::uint64_t upscalerCheckAt_ = 0; // GetTickCount64 of the next look for one
     LARGE_INTEGER qpcFreq_{}, lastPresent_{};
-    bool hotkeyWasDown_ = false, hotkey2WasDown_ = false, acHotkeyWasDown_ = false, washerHotkeyWasDown_ = false;
+    bool hotkeyWasDown_ = false, hotkey2WasDown_ = false, acHotkeyWasDown_ = false, washerHotkeyWasDown_ = false, cleanHotkeyWasDown_ = false;
     game::GameKeys keys_;
     unsigned long long keysReadAt_ = 0;
     int wipeStage_ = 0, wipeTaps_ = 0;    // 0 idle, 1 switching on, 2 wiping, 3 switching off

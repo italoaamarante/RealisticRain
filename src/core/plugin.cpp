@@ -1015,8 +1015,14 @@ bool Plugin::OnWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
                 wasDown = &washerHotkeyWasDown_;
                 name = "Washer";
             }
+            if (target == HotkeyTarget::CleanGlass) {
+                bound = &config_.cleanHotkey;
+                wasDown = &cleanHotkeyWasDown_;
+                name = "Clean glass";
+            }
             const char* clash = nullptr;
             if (bound != &config_.washerHotkey && hk == config_.washerHotkey) clash = "washer";
+            else if (bound != &config_.cleanHotkey && hk == config_.cleanHotkey) clash = "clean glass";
             else if (bound != &config_.acHotkey && hk == config_.acHotkey) clash = "air conditioning";
             else if (bound != &config_.menuHotkey && hk == config_.menuHotkey) clash = "menu";
             else if (bound != &config_.menuHotkey2 && hk == config_.menuHotkey2) clash = "second menu";
@@ -1036,8 +1042,8 @@ bool Plugin::OnWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESUL
     if (msg == WM_SYSKEYDOWN || msg == WM_KEYDOWN) {
         const auto vk = static_cast<std::uint8_t>(wParam);
         const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
-        for (const Hotkey* hk : {&config_.menuHotkey, &config_.menuHotkey2, &config_.acHotkey, &config_.washerHotkey}) {
-            if (hk == &config_.washerHotkey && !config_.dirtEnabled) continue;
+        for (const Hotkey* hk : {&config_.menuHotkey, &config_.menuHotkey2, &config_.acHotkey, &config_.washerHotkey, &config_.cleanHotkey}) {
+            if ((hk == &config_.washerHotkey || hk == &config_.cleanHotkey) && !config_.dirtEnabled) continue;
             if (hk == &config_.acHotkey && !config_.interiorFog) continue; // no air conditioning: not our key
             if (vk == hk->vk && alt == hk->alt && msg == WM_SYSKEYDOWN) {
                 *result = 0;
@@ -1098,6 +1104,14 @@ void Plugin::RefillWasher() {
 }
 
 int Plugin::WasherWater() const { return rain_ ? rain_->WasherWater() : 0; }
+
+void Plugin::CleanGlass() {
+    if (rain_) rain_->CleanGlass();
+}
+
+void Plugin::NewCrack() {
+    if (rain_) rain_->NewCrack();
+}
 
 void Plugin::SoilGlass() {
     if (rain_) rain_->Soil();
@@ -1188,7 +1202,7 @@ void Plugin::PollHotkey() {
     // The keyboard is the plugin's only while a hotkey is being changed (else the game's, the panel open or not: input_hooks.h).
     hooks::SetGameKeyboardBlocked(capture_ != HotkeyTarget::None);
     if (capture_ != HotkeyTarget::None || GetForegroundWindow() != hwnd_) {
-        if (capture_ == HotkeyTarget::None) hotkeyWasDown_ = hotkey2WasDown_ = acHotkeyWasDown_ = washerHotkeyWasDown_ = false;
+        if (capture_ == HotkeyTarget::None) hotkeyWasDown_ = hotkey2WasDown_ = acHotkeyWasDown_ = washerHotkeyWasDown_ = cleanHotkeyWasDown_ = false;
         return;
     }
     // The panel's two hotkeys (MenuHotkey, and MenuHotkey2: CTRL+SHIFT+R by default), each with its own edge; the panel toggles
@@ -1196,6 +1210,11 @@ void Plugin::PollHotkey() {
     const bool menuPressed = HotkeyPressed(config_.menuHotkey, hotkeyWasDown_);
     const bool menu2Pressed = !(config_.menuHotkey2 == config_.menuHotkey) && HotkeyPressed(config_.menuHotkey2, hotkey2WasDown_);
     if (menuPressed || menu2Pressed) overlay_.Toggle();
+    if (config_.dirtEnabled && !(config_.cleanHotkey == config_.washerHotkey) && !(config_.cleanHotkey == config_.menuHotkey) &&
+        HotkeyPressed(config_.cleanHotkey, cleanHotkeyWasDown_) && rain_) {
+        rain_->CleanGlass();
+        LogInfo("Glass washed ({})", FormatHotkey(config_.cleanHotkey));
+    }
     // The washer's key is the plugin's only while the dirty glass is on.
     if (!config_.dirtEnabled || config_.washerHotkey == config_.menuHotkey || config_.washerHotkey == config_.menuHotkey2 ||
         (config_.interiorFog && config_.washerHotkey == config_.acHotkey)) {

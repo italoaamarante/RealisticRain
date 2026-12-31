@@ -54,6 +54,8 @@ public:
     // The washer's key: the water's moment (what cleans is Scrub).
     void Wash(double now) { washTime_ = now; }
     void Clear();
+    // The whole glass washed (the panel, its key, or a stop at the pump): all of the dirt off, sides included.
+    void CleanAll();
     // The panel's test button: the fullest dust at once, no wash on record.
     void Soil(double now = 0.0) {
         const unsigned seed = seed_ + 1u; // (other places every time)
@@ -85,22 +87,24 @@ private:
 class GlassCrack {
 public:
     // mode: 0 off, 1 always, 2 automatic. wear: the game's cabin wear (0..1); speed m/s.
+    // BINO QAP: every crack is another one - shape, size and place are drawn from the seed.
+    void Reroll(unsigned salt) { fixed_ = 1u + (fixed_ * 37u + salt * 101u + 13u) % 4093u; }
     void Step(int mode, double wear, double speed) {
         const double before = lastWear_;
         lastWear_ = wear;
         if (hit_ > 0u && wear < hitWear_ - 0.004) hit_ = 0u; // repaired
         const double s = speed < 0.0 ? -speed : speed;
         if (mode == 2 && before >= 0.0 && wear - before > 0.006 && s > 1.5 && hit_ == 0u) {
-            hit_ = 1u + (++knocks_) % 97u;
+            hit_ = 1u + (++knocks_ * 131u + fixed_) % 4093u;
             hitWear_ = wear;
         }
-        seed_ = mode == 1 ? 7u : (mode == 2 ? hit_ : 0u);
+        seed_ = mode == 1 ? fixed_ : (mode == 2 ? hit_ : 0u);
     }
     unsigned Seed() const { return seed_; } // 0: no crack; else which shape and where
 
 private:
     double lastWear_ = -1.0, hitWear_ = 0.0;
-    unsigned seed_ = 0u, hit_ = 0u, knocks_ = 0u;
+    unsigned seed_ = 0u, hit_ = 0u, knocks_ = 0u, fixed_ = 7u;
 };
 
 } // namespace rr::sim

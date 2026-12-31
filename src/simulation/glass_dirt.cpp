@@ -22,19 +22,24 @@ void GlassDirt::Step(double dt, double speed, double rain, double amount, double
 void GlassDirt::Scrub(double dt, bool wiping, bool wet, double rain) {
     if (!(dt > 0.0)) return;
     const double s = std::min(dt, 0.25);
-    // Rain alone washes the dust slowly: heavy rain leaves its tracks in about a minute.
-    if (rain > 0.1) rainWash_ = std::min(1.0, rainWash_ + s * std::min(rain, 1.0) / 60.0);
+    // Rain alone takes the dust off little by little: heavy rain in about two minutes, all over the glass.
+    if (rain > 0.1) {
+        const double r = std::min(rain, 1.0);
+        level_ = std::max(0.0, level_ - s * r * (level_ / 80.0 + 1.0 / 300.0));
+        removedDust_ = std::min(removedDust_, level_);
+        rainWash_ = std::min(0.6, rainWash_ + s * r / 150.0); // (unevenly: soft patches)
+    }
     if (!wiping) return;
-    // With water: the dust is gone in about 4 s of wiping; dry: it takes about 15 s and leaves the insects smeared.
-    removedDust_ = std::min(level_, removedDust_ + s * level_ / (wet ? 4.0 : 15.0));
+    // Pass by pass: with water the dust is gone in about 8 s of wiping; dry it takes about 30 s and drags the insects.
+    removedDust_ = std::min(level_, removedDust_ + s * level_ / (wet ? 8.0 : 30.0));
     if (wet) {
-        bugsOff_ = std::min(1.0, bugsOff_ + s / 14.0);
-        birdsOff_ = std::min(1.0, birdsOff_ + s / 18.0);
-        bugSmear_ = std::max(0.0, bugSmear_ - s / 9.0);
-        birdSmear_ = std::max(0.0, birdSmear_ - s / 11.0);
+        bugsOff_ = std::min(1.0, bugsOff_ + s / 24.0);
+        birdsOff_ = std::min(1.0, birdsOff_ + s / 30.0);
+        bugSmear_ = std::max(0.0, bugSmear_ - s / 16.0);
+        birdSmear_ = std::max(0.0, birdSmear_ - s / 20.0);
     } else {
-        if (bugs_ > 0.02) bugSmear_ = std::min(1.0, bugSmear_ + s / 3.0);
-        if (birds_ > 0.02) birdSmear_ = std::min(1.0, birdSmear_ + s / 4.0);
+        if (bugs_ > 0.02) bugSmear_ = std::min(1.0, bugSmear_ + s / 18.0);
+        if (birds_ > 0.02) birdSmear_ = std::min(1.0, birdSmear_ + s / 22.0);
     }
     // Clean of them: what comes next lands elsewhere, on a glass the blades have nothing left to take from.
     if (bugsOff_ >= 1.0 && bugSmear_ <= 0.0) bugs_ = 0.0, bugsOff_ = 0.0, ++seed_;
@@ -42,5 +47,12 @@ void GlassDirt::Scrub(double dt, bool wiping, bool wet, double rain) {
 }
 
 void GlassDirt::Clear() { *this = GlassDirt{}; }
+
+void GlassDirt::CleanAll() {
+    level_ = bugs_ = birds_ = removedDust_ = bugsOff_ = bugSmear_ = birdsOff_ = birdSmear_ = rainWash_ = 0.0;
+    washTime_ = -1.0;
+    ++seed_;
+    ++birdSeed_;
+}
 
 } // namespace rr::sim

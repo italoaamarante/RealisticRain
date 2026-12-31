@@ -198,9 +198,10 @@ constexpr BoolField kBools[] = {
     {"Dirt", "Insects", &C::dirtInsects, "Insetos", "Insetos grudam no vidro em velocidade; saem com o borrifador e o limpador.", kPageDirt},
     {"Dirt", "Birds", &C::dirtBirds, "Cocô de passarinho", "Passarinho suja o vidro, rodando ou parado. Sai em três borrifadas com o limpador.", kPageDirt},
     {"Dirt", "SideWindows", &C::dirtSideWindows, "Poeira nos vidros laterais", "Os vidros das portas também pegam poeira.", kPageDirt},
+    {"Dirt", "CleanOnRefuel", &C::dirtCleanOnRefuel, "Lavar o vidro no posto", "Ao abastecer parado, o vidro inteiro é lavado.", kPageDirt},
     {"Dirt", "Tank", &C::washerTank, "Reservatório de água", "A água do borrifador acaba depois de 40 apertos. Abastecer o caminhão enche de novo.", kPageDirt},
     {"Dirt", "DirtRoad", &C::dirtRoad, "Poeira na estrada de chão", "Na terra e no cascalho o vidro suja bem mais rápido.", kPageDirt},
-    {"Dirt", "AutoWipe", &C::washerWipes, "Limpador junto", "O borrifador liga o limpador por algumas passadas e desliga. Usa a tecla do limpador do jogo (P).", kPageDirt},
+    {"Dirt", "AutoWipe", &C::washerWipes, "Limpador junto", "O borrifador liga o limpador por algumas passadas e desliga. Usa a tecla do limpador que está no jogo.", kPageDirt},
     {"Dirt", "Sound", &C::washerSound, "Som do borrifador", "Motorzinho da bomba e o chiado da água ao apertar o atalho do borrifador.", kPageDirt},
 };
 
@@ -429,6 +430,7 @@ constexpr TextEn kBoolsEn[] = {
     {"Dirt", "Insects", "Insects", nullptr, "Insects stick to the glass at speed; the washer and the wipers take them off."},
     {"Dirt", "Birds", "Bird droppings", nullptr, "Birds soil the glass, driving or parked. Three washings take it off."},
     {"Dirt", "SideWindows", "Dust on side windows", nullptr, "The door windows collect dust too."},
+    {"Dirt", "CleanOnRefuel", "Wash at the pump", nullptr, "Refuelling while stopped washes the whole glass."},
     {"Dirt", "Tank", "Washer reservoir", nullptr, "The washer's water runs out after 40 presses. Refuelling fills it."},
     {"Dirt", "DirtRoad", "Dust on dirt roads", nullptr, "On dirt and gravel the glass gets dirty much faster."},
     {"Dirt", "AutoWipe", "Wipe with it", nullptr, "The washer runs the wipers for a few passes and stops them. Uses the game's wiper key (P)."},

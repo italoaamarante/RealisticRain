@@ -45,23 +45,24 @@ RR_TEST(GlassDirt_WipingTakesTheDustOffBitByBit) {
     GlassDirt d;
     d.Soil(5.0);
     RR_CHECK(d.CleanSince() == 5.0 && d.RemovedDust() == 0.0);
-    d.Scrub(0.25, false, true, 0.0); // water, no blades
+    d.Scrub(0.25, false, true, 0.0);
     RR_CHECK(d.RemovedDust() == 0.0);
-    for (int i = 0; i < 4; ++i) d.Scrub(0.25, true, false, 0.0); // one dry second
+    for (int i = 0; i < 4; ++i) d.Scrub(0.25, true, false, 0.0);
     const double dry = d.RemovedDust();
-    RR_CHECK(dry > 0.0 && dry < 0.1 && d.BugSmear() > 0.0 && d.BugsOff() == 0.0);
+    RR_CHECK(dry > 0.0 && dry < 0.1 && d.BugSmear() > 0.0 && d.BugSmear() < 0.1 && d.BugsOff() == 0.0);
     d.Wash(6.0);
-    d.Wash(6.5); // pressing again never brings dirt back
+    d.Wash(6.5);
     RR_CHECK(d.RemovedDust() == dry && d.Spraying(7.0));
-    for (int i = 0; i < 20; ++i) d.Scrub(0.25, true, true, 0.0);
-    RR_CHECK(d.RemovedDust() == d.Level() && d.BugsOff() > 0.3);
+    for (int i = 0; i < 40; ++i) d.Scrub(0.25, true, true, 0.0);
+    RR_CHECK(d.RemovedDust() > 0.8 * d.Level() && d.BugsOff() > 0.3);
 }
 
-RR_TEST(GlassDirt_RainWashesAndNewDustCoversTheTracks) {
+RR_TEST(GlassDirt_RainTakesTheDustOffAndCleanAllTakesEverything) {
     GlassDirt d;
     d.Soil();
-    for (int i = 0; i < 240; ++i) d.Scrub(0.25, false, true, 1.0);
-    RR_CHECK(d.RainWash() > 0.99 && d.RemovedDust() == 0.0);
-    for (int i = 0; i < 10000; ++i) d.Step(0.1, 20.0, 0.0, 1.0);
-    RR_CHECK(d.RainWash() < 0.01);
+    const double before = d.Level();
+    for (int i = 0; i < 120; ++i) d.Scrub(0.25, false, true, 1.0);
+    RR_CHECK(d.Level() < 0.7 * before && d.Level() > 0.0);
+    d.CleanAll();
+    RR_CHECK(d.Level() == 0.0 && d.Bugs() == 0.0 && d.Birds() == 0.0);
 }

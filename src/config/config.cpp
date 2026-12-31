@@ -263,6 +263,8 @@ const std::vector<Field>& Schema() {
         f.push_back(BoolField("Dirt", "Insects", "Insects stick to the windshield at speed; the washer and the wipers take them off", &C::dirtInsects));
         f.push_back(BoolField("Dirt", "Birds", "Bird droppings land on the windshield; three washings take them off", &C::dirtBirds));
         f.push_back(BoolField("Dirt", "SideWindows", "The side windows get the road dust too", &C::dirtSideWindows));
+        f.push_back(HotkeyField("Dirt", "CleanHotkey", "Washes the whole glass at once (e.g. ALT+K)", &C::cleanHotkey));
+        f.push_back(BoolField("Dirt", "CleanOnRefuel", "Stopping at the pump washes the whole glass", &C::dirtCleanOnRefuel));
         f.push_back(BoolField("Dirt", "Tank", "The washer's water runs out after 40 presses; refuelling fills it", &C::washerTank));
         f.push_back(BoolField("Dirt", "DirtRoad", "Dust settles much faster on dirt and gravel", &C::dirtRoad));
         f.push_back(EnumField("Dirt", "Crack", "Cracked windshield: off, always, or from a knock until repaired", &C::crackMode,
